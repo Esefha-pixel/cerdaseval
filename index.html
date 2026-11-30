@@ -500,7 +500,7 @@
       const maxPerQuestion = 100 / currentQuestions.length;
       const detailJawaban = [];
 
-      const letters = ["A", "B", "C", "D", "E", "F", "G", "H"];
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
       const formatOptionText = (q, val) => {
         if (val === undefined || val === null || val === "") return "(Kosong)";
         if (q.tipe === "pg" && Array.isArray(q.opsi)) {
@@ -747,7 +747,8 @@
         : query(collection(db, "assessments"), where("owner_username", "==", currentUser.username));
 
       const snap = await getDocs(q);
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+      window._cachedAssessments = list;
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
@@ -777,7 +778,7 @@
 
         <h3 class="font-bold text-base text-slate-800 mb-3">Riwayat Paket Soal (${list.length})</h3>
         <div class="space-y-3">
-          ${list.map(item => `
+          ${list.map((item, idx) => `
             <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2 mb-1">
@@ -793,6 +794,7 @@
                 <p class="text-xs text-slate-500">${(item.items || []).length} butir • ${item.pin_akses ? 'PIN: ' + item.pin_akses : 'Tanpa PIN'}</p>
               </div>
               <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <button onclick="openAssessmentPreviewModal(${idx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
                 <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">🔗 Salin Link</button>
                 <button onclick="toggleAssessmentActive('${item.id}', ${!item.aktif})" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
                   ${item.aktif ? 'Sembunyikan' : 'Tayangkan'}
@@ -802,8 +804,101 @@
             </div>
           `).join("")}
         </div>
+
+        <!-- MODAL DOUBLE CHECK ISI PAKET SOAL / KISI-KISI -->
+        <div id="assessmentPreviewModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div id="assessmentModalHeader"></div>
+              <button onclick="closeAssessmentPreviewModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
+            </div>
+            <div id="assessmentModalBody" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
+          </div>
+        </div>
       `;
     }
+
+    window.openAssessmentPreviewModal = (idx) => {
+      const item = (window._cachedAssessments || [])[idx];
+      if (!item) return;
+
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+      const items = item.items || [];
+
+      document.getElementById("assessmentModalHeader").innerHTML = `
+        <h3 class="font-extrabold text-base text-slate-800">${item.mapel} <span class="font-normal text-slate-500">(${item.kelas || '-'})</span></h3>
+        <p class="text-xs text-slate-500">
+          ${item.tipe === 'kisi_kisi' ? 'Daftar Indikator Kisi-Kisi' : 'Naskah Soal & Kunci Jawaban'} • Total: <strong>${items.length} Butir</strong>
+          ${item.pin_akses ? ` • PIN: <strong>${item.pin_akses}</strong>` : ''}
+        </p>
+      `;
+
+      const formatKeyDisplay = (q) => {
+        if (q.tipe === "pg" && Array.isArray(q.opsi)) {
+          const kIdx = Number(q.kunci);
+          return q.opsi[kIdx] ? `${letters[kIdx] || kIdx + 1}. ${q.opsi[kIdx]}` : String(q.kunci);
+        }
+        if (q.tipe === "pg_kompleks" && Array.isArray(q.kunci) && Array.isArray(q.opsi)) {
+          return q.kunci.map(i => q.opsi[Number(i)] ? `${letters[Number(i)]}. ${q.opsi[Number(i)]}` : i).join("; ");
+        }
+        if (q.tipe === "menjodohkan" && Array.isArray(q.opsi)) {
+          const kStr = String(q.kunci || "").trim().toUpperCase();
+          const kIdx = letters.indexOf(kStr);
+          if (kIdx > -1 && q.opsi[kIdx]) {
+            const cleanOpt = String(q.opsi[kIdx]).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+            return `${kStr}. ${cleanOpt}`;
+          }
+        }
+        return String(q.kunci ?? "-");
+      };
+
+      document.getElementById("assessmentModalBody").innerHTML = items.map((q, i) => {
+        if (item.tipe === "kisi_kisi") {
+          return `
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-extrabold text-blue-800">Indikator No. ${i + 1}</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">${formatTipeLabel(q.tipe)}</span>
+              </div>
+              <p class="text-sm text-slate-800 leading-relaxed">${q.indikator || '-'}</p>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-blue-800">Soal No. ${i + 1}</span>
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[11px]">${formatTipeLabel(q.tipe)}</span>
+            </div>
+            <p class="text-sm font-medium text-slate-800 leading-relaxed">${q.pertanyaan || '-'}</p>
+            ${q.svg ? `<div class="p-2.5 bg-slate-50 rounded-lg inline-block border border-slate-100">${q.svg}</div>` : ''}
+            ${Array.isArray(q.opsi) && q.opsi.length > 0 ? `
+              <div class="grid sm:grid-cols-2 gap-1.5 pt-1">
+                ${q.opsi.map((opt, oIdx) => {
+                  const cleanOpt = String(opt).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+                  return `<div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700"><strong>${letters[oIdx] || oIdx + 1}.</strong> ${cleanOpt}</div>`;
+                }).join("")}
+              </div>
+            ` : ''}
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
+                ✓ Kunci Jawaban: ${formatKeyDisplay(q)}
+              </span>
+            </div>
+            ${q.pembahasan ? `
+              <div class="text-slate-600 bg-blue-50/60 px-3 py-2 rounded-lg border border-blue-100">
+                <strong class="text-blue-800">Pembahasan:</strong> ${q.pembahasan}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("assessmentPreviewModal").classList.remove("hidden");
+    };
+
+    window.closeAssessmentPreviewModal = () => document.getElementById("assessmentPreviewModal").classList.add("hidden");
 
     function startProgressSimulation(targetEl, stages) {
       let pct = 5;
