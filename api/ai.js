@@ -16,7 +16,7 @@ function parseCleanJSON(text) {
 }
 
 async function generateFast(genAI, parts) {
-  const models = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
+  const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
   let lastError = null;
 
   for (const modelName of models) {
