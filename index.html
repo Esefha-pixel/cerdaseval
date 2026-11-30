@@ -453,9 +453,14 @@
         </div>`;
       }
       if (q.tipe === "menjodohkan") {
+        const allLetters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
         return `<select onchange="setAns(${idx}, this.value)" class="w-full sm:w-96 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
           <option value="">-- Pilih Pasangan Jawaban --</option>
-          ${(q.opsi || []).map((opt, oIdx) => `<option value="${letters[oIdx] || opt}">${letters[oIdx] ? letters[oIdx] + ' - ' : ''}${opt}</option>`).join("")}
+          ${(q.opsi || []).map((opt, oIdx) => {
+            const letter = allLetters[oIdx] || String(oIdx + 1);
+            const cleanOpt = String(opt).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+            return `<option value="${letter}">${letter}. ${cleanOpt}</option>`;
+          }).join("")}
         </select>`;
       }
       return `<input type="text" oninput="setAns(${idx}, this.value)" placeholder="Ketik jawaban singkatmu di sini..." class="w-full sm:w-96 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />`;
