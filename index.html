@@ -488,6 +488,19 @@
       const maxPerQuestion = 100 / currentQuestions.length;
       const detailJawaban = [];
 
+      const letters = ["A", "B", "C", "D", "E"];
+      const formatOptionText = (q, val) => {
+        if (val === undefined || val === null || val === "") return "(Kosong)";
+        if (q.tipe === "pg" && Array.isArray(q.opsi)) {
+          const idx = Number(val);
+          return q.opsi[idx] ? `${letters[idx] || idx + 1}. ${q.opsi[idx]}` : String(val);
+        }
+        if (q.tipe === "pg_kompleks" && Array.isArray(val) && Array.isArray(q.opsi)) {
+          return val.map(i => q.opsi[Number(i)] ? `${letters[Number(i)]}. ${q.opsi[Number(i)]}` : i).join("; ");
+        }
+        return String(val);
+      };
+
       currentQuestions.forEach((q, idx) => {
         const ans = userAnswers[idx];
         let isCorrect = false;
@@ -520,8 +533,9 @@
         detailJawaban.push({
           no: idx + 1,
           pertanyaan: q.pertanyaan,
-          jawaban_siswa: ans !== undefined ? JSON.stringify(ans) : "(Kosong)",
-          kunci: JSON.stringify(q.kunci),
+          jawaban_siswa: formatOptionText(q, ans),
+          kunci: formatOptionText(q, q.kunci),
+          pembahasan: q.pembahasan || "",
           benar: isCorrect
         });
       });
@@ -979,7 +993,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 class="font-bold text-base text-slate-800">Rekap Nilai Peserta (${rows.length} Data)</h2>
             <button onclick="downloadCSVReport()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl">
-              ⬇ Download Report Nilai & Rincian (.CSV)
+              ⬇ Download Excel / CSV Rapi
             </button>
           </div>
           <div class="overflow-x-auto">
@@ -990,42 +1004,130 @@
                   <th class="p-3">Nama Peserta</th>
                   <th class="p-3">Kelas</th>
                   <th class="p-3">Mata Pelajaran</th>
-                  <th class="p-3">Tipe</th>
                   <th class="p-3">Skor</th>
+                  <th class="p-3 text-right">Lembar Koreksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${rows.map(r => `
+                ${rows.map((r, idx) => `
                   <tr class="hover:bg-slate-50">
                     <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}</td>
                     <td class="p-3 font-bold text-slate-800">${r.nama_siswa}</td>
                     <td class="p-3">${r.kelas_siswa}</td>
                     <td class="p-3">${r.mapel}</td>
-                    <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${r.tipe === 'kisi_kisi' ? 'Latihan' : 'Ujian'}</span></td>
                     <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
+                    <td class="p-3 text-right">
+                      <button onclick="openStudentReportModal(${idx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold">
+                        📄 Lihat Rincian
+                      </button>
+                    </td>
                   </tr>
                 `).join("")}
               </tbody>
             </table>
           </div>
         </div>
+
+        <!-- MODAL LEMBAR HASIL PER SISWA -->
+        <div id="studentReportModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+              <div id="reportModalHeader"></div>
+              <div class="flex items-center gap-2">
+                <button onclick="printStudentReport()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">🖨 Cetak / PDF</button>
+                <button onclick="closeStudentReportModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
+              </div>
+            </div>
+            <div id="reportModalBody" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
+          </div>
+        </div>
       `;
     }
+
+    window.openStudentReportModal = (idx) => {
+      const r = (window._cachedSubmissions || [])[idx];
+      if (!r) return;
+
+      document.getElementById("reportModalHeader").innerHTML = `
+        <h3 class="font-extrabold text-base text-slate-800">${r.nama_siswa} <span class="font-normal text-slate-500">(${r.kelas_siswa})</span></h3>
+        <p class="text-xs text-slate-500">${r.mapel} • Nilai Akhir: <strong class="text-emerald-700 text-sm">${r.skor}</strong></p>
+      `;
+
+      document.getElementById("reportModalBody").innerHTML = (r.detail || []).map(d => `
+        <div class="p-4 rounded-xl border ${d.benar ? 'border-emerald-200 bg-emerald-50/40' : 'border-red-200 bg-red-50/40'}">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-extrabold text-slate-700">Soal No. ${d.no}</span>
+            <span class="px-2 py-0.5 rounded-full font-bold ${d.benar ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+              ${d.benar ? '✓ Benar' : '✗ Salah'}
+            </span>
+          </div>
+          <p class="text-slate-800 font-medium text-sm mb-2.5 leading-relaxed">${d.pertanyaan}</p>
+          <div class="grid sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-lg border border-slate-100">
+            <div>
+              <span class="text-[11px] text-slate-400 block">Jawaban Peserta:</span>
+              <span class="font-bold ${d.benar ? 'text-emerald-700' : 'text-red-600'}">${d.jawaban_siswa}</span>
+            </div>
+            <div>
+              <span class="text-[11px] text-slate-400 block">Kunci Jawaban Benar:</span>
+              <span class="font-bold text-slate-800">${d.kunci}</span>
+            </div>
+          </div>
+          ${d.pembahasan ? `
+            <div class="mt-2 text-slate-600 bg-blue-50/60 px-3 py-2 rounded-lg border border-blue-100">
+              <strong class="text-blue-800">Pembahasan:</strong> ${d.pembahasan}
+            </div>
+          ` : ''}
+        </div>
+      `).join("");
+
+      document.getElementById("studentReportModal").classList.remove("hidden");
+    };
+
+    window.closeStudentReportModal = () => document.getElementById("studentReportModal").classList.add("hidden");
+
+    window.printStudentReport = () => {
+      const header = document.getElementById("reportModalHeader").innerHTML;
+      const body = document.getElementById("reportModalBody").innerHTML;
+      const win = window.open("", "_blank");
+      win.document.write(`
+        <html><head><title>Lembar Hasil Evaluasi</title>
+        <style>body{font-family:sans-serif;padding:24px;color:#1e293b;font-size:12px} .p-4{border:1px solid #cbd5e1;border-radius:8px;padding:12px;margin-bottom:10px}</style>
+        </head><body>${header}<hr style="margin:12px 0"/>${body}</body></html>
+      `);
+      win.document.close();
+      win.print();
+    };
 
     window.downloadCSVReport = () => {
       const rows = window._cachedSubmissions || [];
       if (!rows.length) return alert("Belum ada data nilai untuk diunduh.");
 
-      let csv = "Waktu,Nama Peserta,Kelas,Mata Pelajaran,Kategori,Nilai Akhir,Rincian Jawaban\n";
+      // BOM UTF-8 agar Excel otomatis memisahkan kolom dengan rapi
+      let csv = "\uFEFFWaktu;Nama Peserta;Kelas;Mata Pelajaran;Nilai Akhir;No Soal;Pertanyaan;Jawaban Peserta;Kunci Jawaban;Status;Pembahasan\n";
       rows.forEach(r => {
-        const rincian = (r.detail || []).map(d => `No.${d.no}:${d.benar ? 'Benar' : 'Salah'}(Jwb:${d.jawaban_siswa})`).join(" | ");
-        csv += `"${r.submitted_at || ''}","${r.nama_siswa}","${r.kelas_siswa}","${r.mapel}","${r.tipe}","${r.skor}","${rincian.replace(/"/g, '""')}"\n`;
+        const details = r.detail || [];
+        details.forEach((d, i) => {
+          const clean = (txt) => `"${String(txt || "").replace(/"/g, '""').replace(/\r?\n/g, " ")}"`;
+          csv += [
+            i === 0 ? clean(r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '') : '""',
+            i === 0 ? clean(r.nama_siswa) : '""',
+            i === 0 ? clean(r.kelas_siswa) : '""',
+            i === 0 ? clean(r.mapel) : '""',
+            i === 0 ? clean(r.skor) : '""',
+            clean(d.no),
+            clean(d.pertanyaan),
+            clean(d.jawaban_siswa),
+            clean(d.kunci),
+            clean(d.benar ? "Benar" : "Salah"),
+            clean(d.pembahasan)
+          ].join(";") + "\n";
+        });
       });
 
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = `Report_CerdasEval_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `Report_Detail_CerdasEval_${new Date().toISOString().slice(0, 10)}.csv`;
       link.click();
     };
 
