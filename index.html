@@ -139,6 +139,7 @@
     let draftParsedData = null;
     let adminTab = "assessments";
     let isQuizInProgress = false;
+    let quizCountdownTimer = null;
 
     // ==================== HELPER NORMALISASI & URL GAMBAR ====================
     function normalizeIdentity(str) {
@@ -356,6 +357,54 @@
       renderStudentHome();
     }
 
+    function stopQuizCountdown() {
+      if (quizCountdownTimer) {
+        clearInterval(quizCountdownTimer);
+        quizCountdownTimer = null;
+      }
+    }
+
+    function startQuizCountdown(endTimeIso) {
+      stopQuizCountdown();
+      if (!endTimeIso) return;
+      const endMs = new Date(endTimeIso).getTime();
+      if (isNaN(endMs)) return;
+
+      const updateTick = () => {
+        const diff = endMs - Date.now();
+        const timerBadge = document.getElementById("quizTimerBadge");
+        const stickyTimer = document.getElementById("stickyTimerText");
+
+        if (diff <= 0) {
+          stopQuizCountdown();
+          if (timerBadge) timerBadge.textContent = "00:00:00";
+          if (stickyTimer) stickyTimer.textContent = "00:00:00";
+          alert("⏰ Waktu ujian telah habis! Jawabanmu akan dikirimkan secara otomatis sekarang.");
+          submitQuiz(true);
+          return;
+        }
+
+        const totalSec = Math.floor(diff / 1000);
+        const hrs = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+        const mins = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+        const secs = String(totalSec % 60).padStart(2, "0");
+        const formatted = `${hrs}:${mins}:${secs}`;
+
+        if (timerBadge) {
+          timerBadge.textContent = formatted;
+          if (diff <= 3 * 60 * 1000) {
+            timerBadge.className = "font-mono font-extrabold text-sm px-3 py-1 rounded-full bg-red-100 text-red-700 animate-pulse";
+          }
+        }
+        if (stickyTimer) {
+          stickyTimer.textContent = formatted;
+        }
+      };
+
+      updateTick();
+      quizCountdownTimer = setInterval(updateTick, 1000);
+    }
+    
     // ==================== LANDING PAGE & STUDENT VIEWS ====================
     window.goHome = () => {
       if (isQuizInProgress && !confirm("Pengerjaan masih berlangsung. Yakin kembali ke halaman awal?")) return;
@@ -576,10 +625,17 @@
             <h2 class="font-extrabold text-lg text-slate-800">${currentQuiz.mapel} <span class="text-xs font-normal text-slate-500">(${currentQuiz.kelas})</span></h2>
             <p class="text-xs text-slate-600">Peserta: <strong>${studentInfo.nama}</strong> • Kelas: <strong>${studentInfo.kelas}</strong></p>
           </div>
-          <span class="text-xs font-bold px-3 py-1 rounded-full ${currentQuiz.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
-            ${currentQuiz.tipe === 'kisi_kisi' ? 'Latihan AI' : 'Ujian Resmi'}
-          </span>
-        </div>
+          <div class="flex items-center gap-2">
+            ${currentQuiz.end_time ? `
+              <div class="flex items-center gap-1.5 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
+                <span class="text-xs">⏱️</span>
+                <span id="quizTimerBadge" class="font-mono font-extrabold text-sm text-blue-800">--:--:--</span>
+              </div>
+            ` : ''}
+            <span class="text-xs font-bold px-3 py-1 rounded-full ${currentQuiz.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
+              ${currentQuiz.tipe === 'kisi_kisi' ? 'Latihan AI' : 'Ujian Resmi'}
+            </span>
+          </div>
 
         <div class="space-y-5">
           ${currentQuestions.map((q, idx) => {
@@ -621,7 +677,11 @@
       btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
       btnSubmit.classList.remove("hidden");
     }
-
+      if (currentQuiz.end_time) {
+        startQuizCountdown(currentQuiz.end_time);
+      } else {
+        stopQuizCountdown();
+      }
     function formatTipeLabel(tipe) {
       const map = {
         pg: "Pilihan Ganda",
@@ -708,13 +768,13 @@
       document.getElementById("answeredCount").textContent = count;
     }
 
-    window.submitQuiz = async () => {
+    window.submitQuiz = async (isAutoTimeUp = false) => {
       if (!navigator.onLine) {
         return alert("Koneksi internetmu sedang terputus. Tenang, semua jawabanmu sudah tersimpan aman di perangkat ini. Silakan tunggu sinyal kembali lalu tekan 'Koreksi & Selesai' lagi.");
       }
 
       const unanswered = currentQuestions.length - Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
-      if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengakhiri pengerjaan sekarang?`)) return;
+      if (!isAutoTimeUp && unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengakhiri pengerjaan sekarang?`)) return;
 
       const btnSubmit = document.getElementById("btnSubmitQuiz");
       btnSubmit.disabled = true;
