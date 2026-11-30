@@ -332,6 +332,11 @@
         const snap = await getDoc(doc(db, "assessments", directId));
         if (snap.exists() && snap.data().aktif) {
           const assessmentData = { id: snap.id, ...snap.data() };
+          if (assessmentData.end_time && new Date() > new Date(assessmentData.end_time)) {
+            clearQuizDraft(directId);
+            renderStudentEntryForm(assessmentData);
+            return;
+          }
           const savedDraft = loadQuizDraft(directId);
           if (savedDraft && savedDraft.currentQuestions && savedDraft.currentQuestions.length > 0 && savedDraft.studentInfo?.nama) {
             currentQuiz = assessmentData;
@@ -357,6 +362,7 @@
       renderStudentHome();
     }
 
+    // ==================== TIMER UJIAN ====================
     function stopQuizCountdown() {
       if (quizCountdownTimer) {
         clearInterval(quizCountdownTimer);
@@ -404,17 +410,57 @@
       updateTick();
       quizCountdownTimer = setInterval(updateTick, 1000);
     }
-    
+
+    window.togglePublishTimerInput = () => {
+      const mode = document.getElementById("editTimerMode").value;
+      document.getElementById("editTimerMinutes").classList.toggle("hidden", mode !== "duration");
+      document.getElementById("editTimerDeadline").classList.toggle("hidden", mode !== "deadline");
+    };
+
+    function resolveEndTimeFromInputs(mode, minutesVal, deadlineVal) {
+      if (mode === "duration") {
+        const mins = Number(minutesVal);
+        if (!mins || mins <= 0) return null;
+        return new Date(Date.now() + mins * 60 * 1000).toISOString();
+      }
+      if (mode === "deadline" && deadlineVal) {
+        const d = new Date(deadlineVal);
+        return isNaN(d.getTime()) ? null : d.toISOString();
+      }
+      return "";
+    }
+
+    window.openSetTimerModal = async (id) => {
+      const choice = prompt(
+        "Atur batas waktu pengerjaan paket soal ini:\n" +
+        "• Ketik angka menit dari SEKARANG (contoh: 45 untuk 45 menit ke depan)\n" +
+        "• Atau ketik 0 untuk menghapus batas waktu (bebas waktu)"
+      );
+      if (choice === null) return;
+      const mins = Number(choice.trim());
+      if (isNaN(mins) || mins < 0) return alert("Masukkan angka menit yang valid (contoh: 30, 45, 60) atau 0.");
+
+      const newEndTime = mins === 0 ? "" : new Date(Date.now() + mins * 60 * 1000).toISOString();
+      await updateDoc(doc(db, "assessments", id), { end_time: newEndTime, aktif: true });
+      alert(mins === 0
+        ? "Batas waktu dihapus. Paket soal kini bebas dikerjakan kapan saja."
+        : `Timer aktif selama ${mins} menit (ditutup otomatis pukul ${new Date(newEndTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}).`
+      );
+      renderAdminAssessments();
+    };
+
     // ==================== LANDING PAGE & STUDENT VIEWS ====================
     window.goHome = () => {
       if (isQuizInProgress && !confirm("Pengerjaan masih berlangsung. Yakin kembali ke halaman awal?")) return;
+      stopQuizCountdown();
       isQuizInProgress = false;
       document.getElementById("stickyQuizBar").classList.add("hidden");
       window.history.replaceState({}, "", window.location.pathname);
-      renderStudentHome(); stopQuizCountdown()
+      renderStudentHome();
     };
 
     function renderStudentHome() {
+      stopQuizCountdown();
       document.getElementById("stickyQuizBar").classList.add("hidden");
       const main = document.getElementById("appMain");
 
@@ -465,7 +511,7 @@
         return;
       }
       if (assessment.end_time && now > new Date(assessment.end_time)) {
-        main.innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center max-w-md mx-auto mt-8"><h2 class="font-bold text-lg text-red-700 mb-2">Waktu Ujian Telah Berakhir</h2><p class="text-sm text-slate-600">Batas pengerjaan sudah ditutup oleh pengajar.</p></div>`;
+        main.innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center max-w-md mx-auto mt-8"><h2 class="font-bold text-lg text-red-700 mb-2">Waktu Ujian Telah Berakhir</h2><p class="text-sm text-slate-600">Batas pengerjaan sudah ditutup oleh pengajar (berakhir ${new Date(assessment.end_time).toLocaleString('id-ID')}).</p></div>`;
         return;
       }
 
@@ -483,6 +529,7 @@
           <p class="text-sm text-slate-500 mb-6">
             ${assessment.semester ? assessment.semester + ' • ' : ''}Pengajar: <strong>${assessment.owner_name || assessment.owner_username}</strong>
             ${assessment.owner_sekolah ? `<br><span class="text-xs text-slate-400">🏫 ${assessment.owner_sekolah}</span>` : ''}
+            ${assessment.end_time ? `<br><span class="text-xs font-semibold text-blue-700">⏱️ Ditutup otomatis: ${new Date(assessment.end_time).toLocaleString('id-ID')}</span>` : ''}
           </p>
 
           <div class="space-y-4">
@@ -516,6 +563,12 @@
     }
 
     window.startQuizSession = async () => {
+      if (currentQuiz?.end_time && new Date() > new Date(currentQuiz.end_time)) {
+        alert("Maaf, waktu pengerjaan untuk paket soal ini sudah habis.");
+        renderStudentEntryForm(currentQuiz);
+        return;
+      }
+
       const nama = document.getElementById("inputStudentName").value.trim();
       const kelas = document.getElementById("inputStudentClass").value.trim();
       if (!nama || !kelas) return alert("Harap isi Nama Lengkap dan Kelas terlebih dahulu.");
@@ -604,7 +657,8 @@
 
     window.resetAndRegenerate = async () => {
       if (confirm("Buat variasi soal baru dari kisi-kisi? Jawabanmu saat ini akan di-reset.")) {
-        clearQuizDraft(currentQuiz.id); stopQuizCountdown()
+        stopQuizCountdown();
+        clearQuizDraft(currentQuiz.id);
         await generateDynamicQuestions();
       }
     };
@@ -636,6 +690,7 @@
               ${currentQuiz.tipe === 'kisi_kisi' ? 'Latihan AI' : 'Ujian Resmi'}
             </span>
           </div>
+        </div>
 
         <div class="space-y-5">
           ${currentQuestions.map((q, idx) => {
@@ -676,12 +731,14 @@
       btnSubmit.disabled = false;
       btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
       btnSubmit.classList.remove("hidden");
-    }
+
       if (currentQuiz.end_time) {
         startQuizCountdown(currentQuiz.end_time);
       } else {
         stopQuizCountdown();
       }
+    }
+
     function formatTipeLabel(tipe) {
       const map = {
         pg: "Pilihan Ganda",
@@ -784,6 +841,7 @@
         try {
           const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, studentInfo.nama, studentInfo.kelas);
           if (alreadyInDb) {
+            stopQuizCountdown();
             clearQuizDraft(currentQuiz.id);
             isQuizInProgress = false;
             localStorage.setItem(`done_${currentQuiz.id}_${normalizeIdentity(studentInfo.nama)}_${normalizeIdentity(studentInfo.kelas)}`, "1");
@@ -888,6 +946,7 @@
           submitted_at: new Date().toISOString()
         });
 
+        stopQuizCountdown();
         clearQuizDraft(currentQuiz.id);
         isQuizInProgress = false;
 
@@ -1009,7 +1068,8 @@
 
     // ==================== ADMIN DASHBOARD ====================
     window.openAdminDashboard = async () => {
-      if (!currentUser) return openLoginModal("sub"); stopQuizCountdown()
+      if (!currentUser) return openLoginModal("sub");
+      stopQuizCountdown();
       isQuizInProgress = false;
       document.getElementById("stickyQuizBar").classList.add("hidden");
       const main = document.getElementById("appMain");
@@ -1243,7 +1303,14 @@
         return;
       }
 
-      listContainer.innerHTML = filtered.map(item => `
+      listContainer.innerHTML = filtered.map(item => {
+        const hasEnd = Boolean(item.end_time);
+        const isExpired = hasEnd && new Date() > new Date(item.end_time);
+        const timerLabel = hasEnd
+          ? `⏱️ Batas: ${new Date(item.end_time).toLocaleString('id-ID')} ${isExpired ? '(Habis)' : '(Aktif)'}`
+          : '⏱️ Tanpa Timer';
+
+        return `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -1253,6 +1320,9 @@
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                 ${item.tipe === 'kisi_kisi' ? 'Kisi-Kisi AI' : 'Soal Tetap'}
               </span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isExpired ? 'bg-red-100 text-red-700' : hasEnd ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+                ${timerLabel}
+              </span>
               ${item.created_at ? `<span class="text-[11px] text-slate-400">📅 ${new Date(item.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>` : ''}
               ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-500">Oleh: <strong>${item.owner_name || item.owner_username}</strong>${item.owner_sekolah ? ' (🏫 ' + item.owner_sekolah + ')' : ''}</span>` : ''}
             </div>
@@ -1261,6 +1331,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
             <button onclick="openAssessmentPreviewModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
+            <button onclick="openSetTimerModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100">⏱️ Atur Timer</button>
             ${item.tipe === 'soal_tetap' ? `
               <button onclick="generateKisiFromAssessment(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
             ` : ''}
@@ -1271,7 +1342,8 @@
             <button onclick="deleteAssessment('${item.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50">Hapus</button>
           </div>
         </div>
-      `).join("");
+      `;
+      }).join("");
     };
 
     window.resetAssessmentsFilter = () => {
@@ -1933,7 +2005,7 @@
 
       const stages = cat === "kisi_kisi"
         ? ["Membaca struktur dokumen kisi-kisi...", "Mendeteksi mapel, kelas & indikator...", "Mengklasifikasi level kognitif & tipe soal...", "Menyiapkan editor pratinjau..."]
-        : ["Mengekstrak teks & penanda warna merah...", "Mencocokkan tabel kunci jawaban...", "Memisahkan tipe PG, Kompleks, B/S & Menjodohkan...", "Menyusun lembar pratinjau..."] ;
+        : ["Mengekstrak teks & penanda warna merah...", "Mencocokkan tabel kunci jawaban...", "Memisahkan tipe PG, Kompleks, B/S & Menjodohkan...", "Menyusun lembar pratinjau..."];
 
       const progress = startProgressSimulation(previewArea, stages);
 
@@ -2090,6 +2162,16 @@
     };
 
     window.publishAssessment = async () => {
+      const timerMode = document.getElementById("editTimerMode")?.value || "none";
+      const computedEndTime = resolveEndTimeFromInputs(
+        timerMode,
+        document.getElementById("editTimerMinutes")?.value,
+        document.getElementById("editTimerDeadline")?.value
+      );
+      if (computedEndTime === null) {
+        return alert("Masukkan durasi menit atau pilih tanggal & jam selesai ujian dengan benar.");
+      }
+
       const items = draftParsedData.tipe === "kisi_kisi" ? draftParsedData.indikator : draftParsedData.soal;
       await addDoc(collection(db, "assessments"), {
         mapel: document.getElementById("editMapel").value.trim() || "Mata Pelajaran",
@@ -2097,6 +2179,7 @@
         semester: document.getElementById("editSemester").value.trim(),
         tipe: draftParsedData.tipe,
         items,
+        end_time: computedEndTime,
         pin_akses: document.getElementById("editPinAkses").value.trim(),
         allowed_classes: document.getElementById("editAllowedClasses").value.trim(),
         one_attempt: document.getElementById("editOneAttempt").checked,
