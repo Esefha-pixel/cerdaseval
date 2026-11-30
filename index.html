@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CerdasEval — Platform Evaluasi & Latihan AI</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #F8FAFC; color: #0F172A; }
+    .brand-gradient { background: linear-gradient(135deg, #0D47A1 0%, #1976D2 55%, #10B981 100%); }
+    .btn-primary { background: linear-gradient(135deg, #0D47A1 0%, #1976D2 100%); }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-eval { background: linear-gradient(135deg, #059669 0%, #10B981 100%); }
+    .btn-eval:hover { filter: brightness(1.06); }
+    .sticky-bar { box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+        <img src="logo.png" alt="CerdasEval" class="h-10 object-contain" onerror="this.style.display='none'" />
+        <span id="headerFallbackTitle" class="font-extrabold text-xl tracking-tight text-blue-900">Cerdas<span class="text-emerald-600">Eval</span></span>
+      </div>
+      <div id="headerRight" class="flex items-center gap-2"></div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main id="appMain" class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 pb-28">
+    <div class="text-center py-20 text-slate-500">Memuat sistem CerdasEval...</div>
+  </main>
+
+  <!-- STICKY ACTION BAR (MUNCUL SAAT MENGERJAKAN SOAL) -->
+  <div id="stickyQuizBar" class="hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 sticky-bar z-40">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="text-xs sm:text-sm text-slate-600 font-medium">
+        Terjawab: <span id="answeredCount" class="font-bold text-blue-700">0</span> / <span id="totalQuizCount">0</span>
+      </div>
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="btnResetQuiz" onclick="resetAndRegenerate()" class="hidden px-4 py-2.5 rounded-xl border-2 border-amber-500 text-amber-700 font-bold text-sm hover:bg-amber-50 transition flex items-center gap-1.5">
+          <span>↻</span> Reset & Soal Baru
+        </button>
+        <button id="btnSubmitQuiz" onclick="submitQuiz()" class="btn-eval text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition flex items-center gap-1.5">
+          <span>✓</span> Koreksi & Selesai
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-xs text-slate-500">
+    <div class="max-w-5xl mx-auto px-4 flex items-center justify-between">
+      <span>CerdasEval • Built by <strong class="text-slate-700">esefha</strong></span>
+      <button id="btnAdminAccess" onclick="openLoginModal()" class="text-slate-400 hover:text-blue-700 flex items-center gap-1 transition">
+        🔒 Admin
+      </button>
+    </div>
+  </footer>
+
+  <!-- MODAL LOGIN ADMIN -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="font-bold text-lg text-slate-800">Akses Pengelola CerdasEval</h3>
+        <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl mb-5 text-sm font-semibold">
+        <button id="tabSubAdmin" onclick="switchLoginTab('sub')" class="py-2 rounded-lg bg-white text-blue-700 shadow-sm">Sub-Admin (PIN)</button>
+        <button id="tabSuperAdmin" onclick="switchLoginTab('super')" class="py-2 rounded-lg text-slate-600">Super Admin</button>
+      </div>
+
+      <!-- FORM SUB-ADMIN -->
+      <div id="formSubAdmin" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Username</label>
+          <input id="subUsername" type="text" placeholder="Contoh: guru_ppkn" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Angka</label>
+          <input id="subPin" type="password" inputmode="numeric" placeholder="••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+        <button onclick="loginSubAdmin()" class="w-full btn-primary text-white py-2.5 rounded-xl font-bold text-sm mt-2">Masuk sebagai Sub-Admin</button>
+      </div>
+
+      <!-- FORM SUPER ADMIN -->
+      <div id="formSuperAdmin" class="hidden text-center py-3">
+        <p class="text-xs text-slate-500 mb-4">Khusus pemilik utama sistem menggunakan akun Google terdaftar.</p>
+        <button onclick="loginSuperAdminGoogle()" class="w-full border border-slate-300 hover:bg-slate-50 py-2.5 rounded-xl font-bold text-sm text-slate-700 flex items-center justify-center gap-2">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4" />
+          Masuk dengan Google
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIREBASE & APPLICATION LOGIC -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBIZRsCQUBBiCQrySgN6zk2rJWdj5b_sqA",
+      authDomain: "cerdaseval.firebaseapp.com",
+      projectId: "cerdaseval",
+      storageBucket: "cerdaseval.firebasestorage.app",
+      messagingSenderId: "361211382712",
+      appId: "1:361211382712:web:a79e95ea9f62fc8a505d4d",
+      measurementId: "G-K885BRCY2G"
+    };
+
+    const SUPER_ADMIN_EMAIL = "ringgozsfh@gmail.com";
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    // GLOBAL STATE
+    let currentUser = null; // { role: 'super'|'sub', username, name, email }
+    let activeAssessments = [];
+    let currentQuiz = null;
+    let currentQuestions = [];
+    let studentInfo = { nama: "", kelas: "" };
+    let userAnswers = {};
+    let draftParsedData = null;
+    let adminTab = "assessments";
+
+    // INIT
+    window.addEventListener("DOMContentLoaded", async () => {
+      const savedSub = sessionStorage.getItem("cerdaseval_sub");
+      if (savedSub) currentUser = JSON.parse(savedSub);
+
+      onAuthStateChanged(auth, async (user) => {
+        if (user && user.email === SUPER_ADMIN_EMAIL) {
+          currentUser = { role: "super", username: "esefha", name: user.displayName || "Super Admin", email: user.email };
+        }
+        renderHeader();
+        await routeInitialView();
+      });
+    });
+
+    function renderHeader() {
+      const box = document.getElementById("headerRight");
+      if (currentUser) {
+        box.innerHTML = `
+          <span class="hidden sm:inline-block text-xs px-2.5 py-1 rounded-full font-semibold ${currentUser.role === 'super' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}">
+            ${currentUser.role === 'super' ? 'Super Admin' : 'Sub-Admin: ' + currentUser.username}
+          </span>
+          <button onclick="openAdminDashboard()" class="btn-primary text-white text-xs font-bold px-3.5 py-2 rounded-lg">Dashboard</button>
+          <button onclick="logoutAdmin()" class="text-xs text-slate-500 hover:text-red-600 font-semibold px-2">Keluar</button>
+        `;
+      } else {
+        box.innerHTML = `<span class="text-xs text-slate-400 hidden sm:inline">Evaluasi Cerdas Berbasis AI</span>`;
+      }
+    }
+
+    async function routeInitialView() {
+      const params = new URLSearchParams(window.location.search);
+      const directId = params.get("id");
+      if (directId) {
+        const snap = await getDoc(doc(db, "assessments", directId));
+        if (snap.exists()) {
+          renderStudentEntryForm({ id: snap.id, ...snap.data() }, true);
+          return;
+        }
+      }
+      await renderStudentHome();
+    }
+
+    // ==================== STUDENT VIEWS ====================
+    window.goHome = async () => {
+      document.getElementById("stickyQuizBar").classList.add("hidden");
+      window.history.replaceState({}, "", window.location.pathname);
+      await renderStudentHome();
+    };
+
+    async function renderStudentHome() {
+      document.getElementById("stickyQuizBar").classList.add("hidden");
+      const main = document.getElementById("appMain");
+      main.innerHTML = `<div class="text-center py-16 text-slate-500">Memuat daftar mata pelajaran...</div>`;
+
+      const q = query(collection(db, "assessments"), where("aktif", "==", true));
+      const snap = await getDocs(q);
+      activeAssessments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      if (activeAssessments.length === 0) {
+        main.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center max-w-lg mx-auto mt-8">
+            <div class="text-4xl mb-3">📚</div>
+            <h2 class="font-bold text-lg text-slate-800 mb-1">Belum Ada Paket Soal Aktif</h2>
+            <p class="text-sm text-slate-500">Silakan hubungi pengajar atau admin untuk mengaktifkan jadwal latihan/ujian.</p>
+          </div>`;
+        return;
+      }
+
+      if (activeAssessments.length === 1) {
+        renderStudentEntryForm(activeAssessments[0], false);
+        return;
+      }
+
+      main.innerHTML = `
+        <div class="mb-6">
+          <h1 class="text-2xl font-extrabold text-slate-800">Pilih Mata Pelajaran</h1>
+          <p class="text-sm text-slate-500">Pilih paket latihan atau evaluasi yang tersedia di bawah ini.</p>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          ${activeAssessments.map(item => `
+            <div onclick="selectAssessment('${item.id}')" class="bg-white rounded-2xl border border-slate-200 hover:border-blue-500 p-5 cursor-pointer transition shadow-sm hover:shadow-md">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${item.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
+                  ${item.tipe === 'kisi_kisi' ? '✨ Latihan Adaptif AI' : '📝 Ujian Evaluasi'}
+                </span>
+                <span class="text-xs text-slate-400">${item.kelas || ''}</span>
+              </div>
+              <h3 class="font-bold text-lg text-slate-800 mb-1">${item.mapel}</h3>
+              <p class="text-xs text-slate-500">${item.semester || 'Evaluasi Pembelajaran'} • Oleh ${item.owner_name || item.owner_username}</p>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    window.selectAssessment = (id) => {
+      const found = activeAssessments.find(a => a.id === id);
+      if (found) renderStudentEntryForm(found, false);
+    };
+
+    function renderStudentEntryForm(assessment, isDirect) {
+      currentQuiz = assessment;
+      const main = document.getElementById("appMain");
+      const now = new Date();
+      if (assessment.start_time && now < new Date(assessment.start_time)) {
+        main.innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center max-w-md mx-auto mt-8"><h2 class="font-bold text-lg text-amber-700 mb-2">Ujian Belum Dimulai</h2><p class="text-sm text-slate-600">Jadwal mulai: ${new Date(assessment.start_time).toLocaleString('id-ID')}</p></div>`;
+        return;
+      }
+      if (assessment.end_time && now > new Date(assessment.end_time)) {
+        main.innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center max-w-md mx-auto mt-8"><h2 class="font-bold text-lg text-red-700 mb-2">Waktu Ujian Telah Berakhir</h2><p class="text-sm text-slate-600">Batas pengerjaan sudah ditutup oleh pengajar.</p></div>`;
+        return;
+      }
+
+      const kelasList = assessment.allowed_classes ? assessment.allowed_classes.split(",").map(s => s.trim()).filter(Boolean) : [];
+
+      main.innerHTML = `
+        <div class="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mt-4">
+          ${!isDirect && activeAssessments.length > 1 ? `<button onclick="goHome()" class="text-xs text-blue-700 font-semibold mb-4 inline-block">&larr; Ganti Mata Pelajaran</button>` : ''}
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-xs font-bold px-2.5 py-1 rounded-full ${assessment.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
+              ${assessment.tipe === 'kisi_kisi' ? 'Mode Latihan AI (Soal Dinamis)' : 'Mode Ujian Tetap'}
+            </span>
+            <span class="text-xs text-slate-500 font-medium">${assessment.kelas || ''}</span>
+          </div>
+          <h1 class="text-2xl font-extrabold text-slate-800 mb-1">${assessment.mapel}</h1>
+          <p class="text-sm text-slate-500 mb-6">${assessment.semester || ''} • Pengajar: ${assessment.owner_name || assessment.owner_username}</p>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Peserta *</label>
+              <input id="inputStudentName" type="text" placeholder="Ketik nama lengkapmu..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Kelas *</label>
+              ${kelasList.length > 0 ? `
+                <select id="inputStudentClass" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-blue-600">
+                  <option value="">-- Pilih Kelas --</option>
+                  ${kelasList.map(k => `<option value="${k}">${k}</option>`).join("")}
+                </select>
+              ` : `
+                <input id="inputStudentClass" type="text" placeholder="Contoh: II-A / X TKJ 1" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+              `}
+            </div>
+            ${assessment.pin_akses ? `
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Token / PIN Ujian *</label>
+                <input id="inputExamToken" type="text" placeholder="Masukkan kode token dari pengajar" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-blue-600" />
+              </div>
+            ` : ''}
+            <button onclick="startQuizSession()" class="w-full btn-primary text-white font-bold py-3 rounded-xl shadow-md transition mt-2">
+              Mulai Mengerjakan &rarr;
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.startQuizSession = async () => {
+      const nama = document.getElementById("inputStudentName").value.trim();
+      const kelas = document.getElementById("inputStudentClass").value.trim();
+      if (!nama || !kelas) return alert("Harap isi Nama Lengkap dan Kelas terlebih dahulu.");
+
+      if (currentQuiz.pin_akses) {
+        const tokenInput = document.getElementById("inputExamToken").value.trim();
+        if (tokenInput.toUpperCase() !== currentQuiz.pin_akses.toUpperCase()) {
+          return alert("Token / PIN ujian tidak sesuai!");
+        }
+      }
+
+      if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
+        const lockKey = `done_${currentQuiz.id}_${nama.toLowerCase()}_${kelas.toLowerCase()}`;
+        if (localStorage.getItem(lockKey)) {
+          return alert("Kamu sudah pernah mengirimkan jawaban untuk ujian ini dari perangkat ini.");
+        }
+      }
+
+      studentInfo = { nama, kelas };
+      userAnswers = {};
+
+      if (currentQuiz.tipe === "kisi_kisi") {
+        await generateDynamicQuestions();
+      } else {
+        currentQuestions = currentQuiz.items || [];
+        renderQuizQuestions();
+      }
+    };
+
+    async function generateDynamicQuestions() {
+      const main = document.getElementById("appMain");
+      document.getElementById("stickyQuizBar").classList.add("hidden");
+      main.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto mt-8">
+          <div class="inline-block w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+          <h3 class="font-bold text-lg text-slate-800">AI Sedang Menyusun Soal Baru...</h3>
+          <p class="text-sm text-slate-500 mt-1">Meracik soal variatif dan ilustrasi sesuai kisi-kisi ${currentQuiz.mapel}.</p>
+        </div>`;
+
+      try {
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "generate_from_kisi", kisiList: currentQuiz.items })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal generate soal");
+        currentQuestions = data.soal || [];
+        userAnswers = {};
+        renderQuizQuestions();
+      } catch (err) {
+        main.innerHTML = `<div class="bg-red-50 text-red-700 p-6 rounded-2xl max-w-lg mx-auto">Terjadi kesalahan: ${err.message}</div>`;
+      }
+    }
+
+    window.resetAndRegenerate = async () => {
+      if (confirm("Buat variasi soal baru dari kisi-kisi? Jawabanmu saat ini akan di-reset.")) {
+        await generateDynamicQuestions();
+      }
+    };
+
+    function renderQuizQuestions() {
+      const main = document.getElementById("appMain");
+      const letters = ["A", "B", "C", "D", "E"];
+
+      main.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-extrabold text-lg text-slate-800">${currentQuiz.mapel} <span class="text-xs font-normal text-slate-500">(${currentQuiz.kelas})</span></h2>
+            <p class="text-xs text-slate-600">Peserta: <strong>${studentInfo.nama}</strong> • Kelas: <strong>${studentInfo.kelas}</strong></p>
+          </div>
+          <span class="text-xs font-bold px-3 py-1 rounded-full ${currentQuiz.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
+            ${currentQuiz.tipe === 'kisi_kisi' ? 'Latihan AI' : 'Ujian Resmi'}
+          </span>
+        </div>
+
+        <div class="space-y-5">
+          ${currentQuestions.map((q, idx) => `
+            <div id="qcard_${idx}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+              <div class="flex items-start gap-3 mb-3">
+                <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
+                <div class="flex-1">
+                  <span class="text-[11px] uppercase tracking-wider font-bold text-slate-400 block mb-1">${formatTipeLabel(q.tipe)}</span>
+                  <p class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">${q.pertanyaan}</p>
+                  ${q.svg ? `<div class="my-3 p-3 bg-slate-50 rounded-xl inline-block border border-slate-100">${q.svg}</div>` : ''}
+                </div>
+              </div>
+
+              <div class="pl-0 sm:pl-10 mt-3">
+                ${renderQuestionInput(q, idx, letters)}
+              </div>
+              <div id="feedback_${idx}" class="hidden pl-0 sm:pl-10 mt-3 pt-3 border-t border-slate-100 text-xs"></div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+
+      document.getElementById("totalQuizCount").textContent = currentQuestions.length;
+      updateAnsweredCounter();
+      document.getElementById("stickyQuizBar").classList.remove("hidden");
+
+      const btnReset = document.getElementById("btnResetQuiz");
+      if (currentQuiz.tipe === "kisi_kisi") {
+        btnReset.classList.remove("hidden");
+      } else {
+        btnReset.classList.add("hidden");
+      }
+      document.getElementById("btnSubmitQuiz").classList.remove("hidden");
+    }
+
+    function formatTipeLabel(tipe) {
+      const map = {
+        pg: "Pilihan Ganda",
+        pg_kompleks: "Pilihan Ganda Kompleks (Pilih lebih dari satu)",
+        benar_salah: "Benar / Salah",
+        menjodohkan: "Menjodohkan",
+        isian: "Isian Singkat"
+      };
+      return map[tipe] || "Soal";
+    }
+
+    function renderQuestionInput(q, idx, letters) {
+      if (q.tipe === "pg") {
+        return `<div class="space-y-2">
+          ${(q.opsi || []).map((opt, oIdx) => `
+            <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer transition">
+              <input type="radio" name="q_${idx}" value="${oIdx}" onchange="setAns(${idx}, ${oIdx})" class="w-4 h-4 text-blue-600" />
+              <span class="font-bold text-xs text-slate-500">${letters[oIdx] || oIdx+1}.</span>
+              <span class="text-sm text-slate-700">${opt}</span>
+            </label>
+          `).join("")}
+        </div>`;
+      }
+      if (q.tipe === "pg_kompleks") {
+        return `<div class="space-y-2">
+          ${(q.opsi || []).map((opt, oIdx) => `
+            <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer transition">
+              <input type="checkbox" value="${oIdx}" onchange="toggleMultiAns(${idx}, ${oIdx}, this.checked)" class="w-4 h-4 rounded text-blue-600" />
+              <span class="font-bold text-xs text-slate-500">${letters[oIdx] || oIdx+1}.</span>
+              <span class="text-sm text-slate-700">${opt}</span>
+            </label>
+          `).join("")}
+        </div>`;
+      }
+      if (q.tipe === "benar_salah") {
+        return `<div class="flex gap-3">
+          ${["Benar", "Salah"].map(val => `
+            <label class="flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer font-semibold text-sm">
+              <input type="radio" name="q_${idx}" value="${val}" onchange="setAns(${idx}, '${val}')" class="w-4 h-4 text-blue-600" />
+              <span>${val}</span>
+            </label>
+          `).join("")}
+        </div>`;
+      }
+      if (q.tipe === "menjodohkan") {
+        return `<select onchange="setAns(${idx}, this.value)" class="w-full sm:w-96 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+          <option value="">-- Pilih Pasangan Jawaban --</option>
+          ${(q.opsi || []).map((opt, oIdx) => `<option value="${letters[oIdx] || opt}">${letters[oIdx] ? letters[oIdx] + ' - ' : ''}${opt}</option>`).join("")}
+        </select>`;
+      }
+      return `<input type="text" oninput="setAns(${idx}, this.value)" placeholder="Ketik jawaban singkatmu di sini..." class="w-full sm:w-96 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />`;
+    }
+
+    window.setAns = (idx, val) => {
+      userAnswers[idx] = val;
+      updateAnsweredCounter();
+    };
+
+    window.toggleMultiAns = (idx, oIdx, checked) => {
+      const arr = Array.isArray(userAnswers[idx]) ? [...userAnswers[idx]] : [];
+      if (checked && !arr.includes(oIdx)) arr.push(oIdx);
+      if (!checked) {
+        const pos = arr.indexOf(oIdx);
+        if (pos > -1) arr.splice(pos, 1);
+      }
+      if (arr.length > 0) userAnswers[idx] = arr.sort();
+      else delete userAnswers[idx];
+      updateAnsweredCounter();
+    };
+
+    function updateAnsweredCounter() {
+      const count = Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
+      document.getElementById("answeredCount").textContent = count;
+    }
+
+    window.submitQuiz = async () => {
+      const unanswered = currentQuestions.length - Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
+      if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengoreksi sekarang?`)) return;
+
+      let totalPoint = 0;
+      const maxPerQuestion = 100 / currentQuestions.length;
+      const detailJawaban = [];
+
+      currentQuestions.forEach((q, idx) => {
+        const ans = userAnswers[idx];
+        let isCorrect = false;
+        let earned = 0;
+
+        if (q.tipe === "pg") {
+          isCorrect = Number(ans) === Number(q.kunci);
+          earned = isCorrect ? maxPerQuestion : 0;
+        } else if (q.tipe === "pg_kompleks") {
+          const kunciArr = Array.isArray(q.kunci) ? q.kunci.map(Number).sort() : [];
+          const ansArr = Array.isArray(ans) ? ans.map(Number).sort() : [];
+          isCorrect = JSON.stringify(kunciArr) === JSON.stringify(ansArr);
+          earned = isCorrect ? maxPerQuestion : 0;
+        } else if (q.tipe === "benar_salah") {
+          isCorrect = String(ans || "").toLowerCase() === String(q.kunci || "").toLowerCase();
+          earned = isCorrect ? maxPerQuestion : 0;
+        } else if (q.tipe === "menjodohkan") {
+          const k = String(q.kunci || "").trim().toUpperCase();
+          const a = String(ans || "").trim().toUpperCase();
+          isCorrect = a === k || a.startsWith(k + " ");
+          earned = isCorrect ? maxPerQuestion : 0;
+        } else {
+          const a = String(ans || "").trim().toLowerCase();
+          const k = String(q.kunci || "").trim().toLowerCase();
+          isCorrect = a === k;
+          earned = isCorrect ? maxPerQuestion : 0;
+        }
+
+        totalPoint += earned;
+        detailJawaban.push({
+          no: idx + 1,
+          pertanyaan: q.pertanyaan,
+          jawaban_siswa: ans !== undefined ? JSON.stringify(ans) : "(Kosong)",
+          kunci: JSON.stringify(q.kunci),
+          benar: isCorrect
+        });
+
+        // Tampilkan feedback visual per kartu jika diizinkan
+        const card = document.getElementById(`qcard_${idx}`);
+        const fb = document.getElementById(`feedback_${idx}`);
+        if (currentQuiz.tipe === "kisi_kisi" || currentQuiz.show_review !== false) {
+          card.classList.add(isCorrect ? "border-emerald-400" : "border-red-300");
+          fb.classList.remove("hidden");
+          fb.innerHTML = `
+            <span class="font-bold ${isCorrect ? 'text-emerald-700' : 'text-red-600'}">${isCorrect ? '✓ Jawaban Benar' : '✗ Kurang Tepat'}</span>
+            ${q.pembahasan ? `<p class="text-slate-600 mt-1">${q.pembahasan}</p>` : ''}
+          `;
+        }
+      });
+
+      const finalScore = Math.round(totalPoint * 10) / 10;
+
+      // Simpan ke Firestore
+      await addDoc(collection(db, "submissions"), {
+        assessment_id: currentQuiz.id,
+        mapel: currentQuiz.mapel,
+        kelas_soal: currentQuiz.kelas || "",
+        tipe: currentQuiz.tipe,
+        owner_username: currentQuiz.owner_username || "esefha",
+        nama_siswa: studentInfo.nama,
+        kelas_siswa: studentInfo.kelas,
+        skor: finalScore,
+        detail: detailJawaban,
+        submitted_at: new Date().toISOString()
+      });
+
+      if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
+        localStorage.setItem(`done_${currentQuiz.id}_${studentInfo.nama.toLowerCase()}_${studentInfo.kelas.toLowerCase()}`, "1");
+      }
+
+      document.getElementById("btnSubmitQuiz").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+
+      const banner = document.createElement("div");
+      banner.className = "brand-gradient text-white rounded-2xl p-6 mb-6 shadow-lg flex flex-wrap items-center justify-between gap-4";
+      banner.innerHTML = `
+        <div>
+          <p class="text-xs uppercase tracking-wider opacity-85 font-semibold">Hasil Evaluasi Selesai</p>
+          <h2 class="text-2xl font-extrabold mt-0.5">${studentInfo.nama} (${studentInfo.kelas})</h2>
+          <p class="text-xs opacity-90 mt-1">${currentQuiz.mapel} • Jawaban berhasil direkam ke sistem.</p>
+        </div>
+        <div class="bg-white/20 backdrop-blur px-6 py-3 rounded-xl text-center">
+          <span class="block text-xs uppercase font-bold">Nilai Akhir</span>
+          <span class="text-4xl font-extrabold">${finalScore}</span>
+        </div>
+      `;
+      document.getElementById("appMain").prepend(banner);
+    };
+
+    // ==================== AUTH ADMIN ====================
+    window.openLoginModal = () => document.getElementById("loginModal").classList.remove("hidden");
+    window.closeLoginModal = () => document.getElementById("loginModal").classList.add("hidden");
+
+    window.switchLoginTab = (tab) => {
+      document.getElementById("formSubAdmin").classList.toggle("hidden", tab !== "sub");
+      document.getElementById("formSuperAdmin").classList.toggle("hidden", tab !== "super");
+      document.getElementById("tabSubAdmin").className = tab === "sub" ? "py-2 rounded-lg bg-white text-blue-700 shadow-sm" : "py-2 rounded-lg text-slate-600";
+      document.getElementById("tabSuperAdmin").className = tab === "super" ? "py-2 rounded-lg bg-white text-blue-700 shadow-sm" : "py-2 rounded-lg text-slate-600";
+    };
+
+    window.loginSuperAdminGoogle = async () => {
+      try {
+        const provider = new GoogleAuthProvider();
+        const result = await signInWithPopup(auth, provider);
+        if (result.user.email !== SUPER_ADMIN_EMAIL) {
+          await signOut(auth);
+          return alert("Akses ditolak! Email ini bukan Super Admin terdaftar.");
+        }
+        currentUser = { role: "super", username: "esefha", name: result.user.displayName || "Super Admin", email: result.user.email };
+        closeLoginModal();
+        renderHeader();
+        openAdminDashboard();
+      } catch (err) {
+        alert("Login gagal: " + err.message);
+      }
+    };
+
+    window.loginSubAdmin = async () => {
+      const u = document.getElementById("subUsername").value.trim().toLowerCase();
+      const p = document.getElementById("subPin").value.trim();
+      if (!u || !p) return alert("Masukkan username dan PIN.");
+
+      const q = query(collection(db, "sub_admins"), where("username", "==", u), where("pin", "==", p), where("aktif", "==", true));
+      const snap = await getDocs(q);
+      if (snap.empty) return alert("Username atau PIN salah, atau akun dinonaktifkan.");
+
+      const data = snap.docs[0].data();
+      currentUser = { role: "sub", username: data.username, name: data.nama_guru };
+      sessionStorage.setItem("cerdaseval_sub", JSON.stringify(currentUser));
+      closeLoginModal();
+      renderHeader();
+      openAdminDashboard();
+    };
+
+    window.logoutAdmin = async () => {
+      await signOut(auth);
+      sessionStorage.removeItem("cerdaseval_sub");
+      currentUser = null;
+      renderHeader();
+      goHome();
+    };
+
+    // ==================== ADMIN DASHBOARD ====================
+    window.openAdminDashboard = async () => {
+      if (!currentUser) return openLoginModal();
+      document.getElementById("stickyQuizBar").classList.add("hidden");
+      const main = document.getElementById("appMain");
+
+      main.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h1 class="text-2xl font-extrabold text-slate-800">Panel Pengelola CerdasEval</h1>
+            <p class="text-xs text-slate-500">Login sebagai <strong>${currentUser.name}</strong> (${currentUser.role === 'super' ? 'Akses Penuh' : 'Sub-Admin'})</p>
+          </div>
+          <div class="flex gap-2 bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold">
+            <button onclick="switchAdminTab('assessments')" class="px-3.5 py-2 rounded-lg ${adminTab === 'assessments' ? 'btn-primary text-white' : 'text-slate-600'}">Paket Soal & Kisi-Kisi</button>
+            <button onclick="switchAdminTab('scores')" class="px-3.5 py-2 rounded-lg ${adminTab === 'scores' ? 'btn-primary text-white' : 'text-slate-600'}">Skor & Laporan</button>
+            ${currentUser.role === 'super' ? `<button onclick="switchAdminTab('users')" class="px-3.5 py-2 rounded-lg ${adminTab === 'users' ? 'btn-primary text-white' : 'text-slate-600'}">Kelola Sub-Admin</button>` : ''}
+          </div>
+        </div>
+        <div id="adminTabContent"></div>
+      `;
+
+      if (adminTab === "assessments") await renderAdminAssessments();
+      if (adminTab === "scores") await renderAdminScores();
+      if (adminTab === "users" && currentUser.role === "super") await renderAdminUsers();
+    };
+
+    window.switchAdminTab = (tab) => {
+      adminTab = tab;
+      openAdminDashboard();
+    };
+
+    // TAB 1: KELOLA & UPLOAD PAKET SOAL
+    async function renderAdminAssessments() {
+      const container = document.getElementById("adminTabContent");
+      const q = currentUser.role === "super"
+        ? collection(db, "assessments")
+        : query(collection(db, "assessments"), where("owner_username", "==", currentUser.username));
+
+      const snap = await getDocs(q);
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
+          <h2 class="font-bold text-base text-slate-800 mb-3">+ Upload Kisi-Kisi atau Soal Siap Pakai</h2>
+          <div class="grid sm:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Upload</label>
+              <select id="uploadCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="kisi_kisi">1. Upload Kisi-Kisi (AI Generate Soal Otomatis + Tombol Reset)</option>
+                <option value="soal_tetap">2. Upload Soal Siap Dikerjakan (Dengan Kunci Jawaban, Tanpa Reset)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Pilih File (.docx / .pdf)</label>
+              <input id="uploadFile" type="file" accept=".docx,.pdf,.txt" class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+            </div>
+          </div>
+          <div class="mb-4">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Atau Tempel (Paste) Teks Langsung (Opsional jika tidak upload file)</label>
+            <textarea id="uploadRawText" rows="3" placeholder="Tempel isi kisi-kisi atau naskah soal di sini..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+          </div>
+          <button id="btnProcessUpload" onclick="processUploadWithAI()" class="btn-primary text-white font-bold text-sm px-5 py-2.5 rounded-xl">
+            Analisa & Pratinjau dengan AI &rarr;
+          </button>
+          <div id="previewEditorArea" class="mt-6"></div>
+        </div>
+
+        <h3 class="font-bold text-base text-slate-800 mb-3">Riwayat Paket Soal (${list.length})</h3>
+        <div class="space-y-3">
+          ${list.map(item => `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${item.aktif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
+                    ${item.aktif ? '● Aktif' : '○ Nonaktif'}
+                  </span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                    ${item.tipe === 'kisi_kisi' ? 'Kisi-Kisi AI' : 'Soal Tetap'}
+                  </span>
+                  ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-400">Oleh: ${item.owner_username}</span>` : ''}
+                </div>
+                <h4 class="font-bold text-slate-800">${item.mapel} <span class="font-normal text-xs text-slate-500">(${item.kelas || '-'})</span></h4>
+                <p class="text-xs text-slate-500">${(item.items || []).length} butir • ${item.pin_akses ? 'PIN: ' + item.pin_akses : 'Tanpa PIN'}</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">🔗 Salin Link</button>
+                <button onclick="toggleAssessmentActive('${item.id}', ${!item.aktif})" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
+                  ${item.aktif ? 'Sembunyikan' : 'Tayangkan'}
+                </button>
+                <button onclick="deleteAssessment('${item.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50">Hapus</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    window.processUploadWithAI = async () => {
+      const cat = document.getElementById("uploadCategory").value;
+      const fileInput = document.getElementById("uploadFile");
+      const rawText = document.getElementById("uploadRawText").value.trim();
+      const btn = document.getElementById("btnProcessUpload");
+
+      if (!fileInput.files.length && !rawText) return alert("Pilih file .docx/.pdf atau tempel teks terlebih dahulu.");
+
+      btn.disabled = true;
+      btn.textContent = "Sedang menganalisa dokumen dengan AI...";
+
+      try {
+        let payload = { action: "parse_upload", uploadCategory: cat, rawText };
+        if (fileInput.files.length > 0) {
+          const file = fileInput.files[0];
+          payload.fileName = file.name;
+          payload.mimeType = file.type;
+          payload.fileBase64 = await toBase64(file);
+        }
+
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal memproses file");
+
+        draftParsedData = { ...data, tipe: cat };
+        renderDraftPreviewEditor();
+      } catch (err) {
+        alert("Gagal analisa AI: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Analisa & Pratinjau dengan AI →";
+      }
+    };
+
+    function toBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.onerror = reject;
+      });
+    }
+
+    function renderDraftPreviewEditor() {
+      const area = document.getElementById("previewEditorArea");
+      const items = draftParsedData.tipe === "kisi_kisi" ? (draftParsedData.indikator || []) : (draftParsedData.soal || []);
+
+      area.innerHTML = `
+        <div class="border-t-2 border-blue-100 pt-5">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-extrabold text-blue-900">Pratinjau & Koreksi Sebelum Publish (${items.length} Butir)</h3>
+            <span class="text-xs text-slate-500">Periksa dan ubah jika ada hasil baca AI yang kurang tepat</span>
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-3 mb-4 bg-slate-50 p-4 rounded-xl">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+              <input id="editMapel" value="${draftParsedData.mapel || ''}" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Kelas / Jenjang</label>
+              <input id="editKelas" value="${draftParsedData.kelas || ''}" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Semester / Keterangan</label>
+              <input id="editSemester" value="${draftParsedData.semester || ''}" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Akses Ujian (Opsional)</label>
+              <input id="editPinAkses" placeholder="Kosongkan jika bebas" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Kelas Diizinkan (Opsional)</label>
+              <input id="editAllowedClasses" placeholder="Misal: X TKJ 1, X TKJ 2" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
+            </div>
+            <div class="flex flex-col justify-center gap-1 pt-3">
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input id="editOneAttempt" type="checkbox" checked /> Kunci 1x kirim per siswa
+              </label>
+              <label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input id="editShowReview" type="checkbox" ${draftParsedData.tipe === 'kisi_kisi' ? 'checked' : ''} /> Tampilkan pembahasan setelah selesai
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-3 max-h-96 overflow-y-auto pr-1 mb-4">
+            ${items.map((it, idx) => `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-white text-xs space-y-2">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-blue-700">Nomor ${idx + 1} (${it.tipe || 'PG'})</span>
+                  <button onclick="removeDraftItem(${idx})" class="text-red-500 hover:underline">Hapus Nomor Ini</button>
+                </div>
+                ${draftParsedData.tipe === "kisi_kisi" ? `
+                  <input onchange="updateDraftField(${idx}, 'indikator', this.value)" value="${(it.indikator || '').replace(/"/g, '&quot;')}" class="w-full px-2.5 py-1.5 border rounded-lg" />
+                ` : `
+                  <textarea onchange="updateDraftField(${idx}, 'pertanyaan', this.value)" rows="2" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-emerald-700">Kunci Jawaban:</span>
+                    <input onchange="updateDraftKey(${idx}, this.value)" value='${typeof it.kunci === 'object' ? JSON.stringify(it.kunci) : it.kunci}' class="px-2.5 py-1 border rounded-lg bg-emerald-50 font-bold text-emerald-900" />
+                    <span class="text-slate-400">(PG: 0=A, 1=B, 2=C, 3=D, 4=E)</span>
+                  </div>
+                `}
+              </div>
+            `).join("")}
+          </div>
+
+          <button onclick="publishAssessment()" class="btn-eval text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md">
+            ✓ Simpan & Tayangkan Sekarang
+          </button>
+        </div>
+      `;
+    }
+
+    window.removeDraftItem = (idx) => {
+      const arr = draftParsedData.tipe === "kisi_kisi" ? draftParsedData.indikator : draftParsedData.soal;
+      arr.splice(idx, 1);
+      renderDraftPreviewEditor();
+    };
+
+    window.updateDraftField = (idx, field, val) => {
+      const arr = draftParsedData.tipe === "kisi_kisi" ? draftParsedData.indikator : draftParsedData.soal;
+      arr[idx][field] = val;
+    };
+
+    window.updateDraftKey = (idx, val) => {
+      try {
+        draftParsedData.soal[idx].kunci = JSON.parse(val);
+      } catch {
+        draftParsedData.soal[idx].kunci = val;
+      }
+    };
+
+    window.publishAssessment = async () => {
+      const items = draftParsedData.tipe === "kisi_kisi" ? draftParsedData.indikator : draftParsedData.soal;
+      await addDoc(collection(db, "assessments"), {
+        mapel: document.getElementById("editMapel").value.trim() || "Mata Pelajaran",
+        kelas: document.getElementById("editKelas").value.trim(),
+        semester: document.getElementById("editSemester").value.trim(),
+        tipe: draftParsedData.tipe,
+        items,
+        pin_akses: document.getElementById("editPinAkses").value.trim(),
+        allowed_classes: document.getElementById("editAllowedClasses").value.trim(),
+        one_attempt: document.getElementById("editOneAttempt").checked,
+        show_review: document.getElementById("editShowReview").checked,
+        aktif: true,
+        owner_username: currentUser.username,
+        owner_name: currentUser.name,
+        created_at: new Date().toISOString()
+      });
+      draftParsedData = null;
+      alert("Berhasil disimpan dan ditayangkan!");
+      renderAdminAssessments();
+    };
+
+    window.copyDirectLink = (id) => {
+      const url = `${window.location.origin}/?id=${id}`;
+      navigator.clipboard.writeText(url);
+      alert("Link khusus paket soal berhasil disalin:\n" + url);
+    };
+
+    window.toggleAssessmentActive = async (id, state) => {
+      await updateDoc(doc(db, "assessments", id), { aktif: state });
+      renderAdminAssessments();
+    };
+
+    window.deleteAssessment = async (id) => {
+      if (confirm("Hapus paket soal ini secara permanen?")) {
+        await deleteDoc(doc(db, "assessments", id));
+        renderAdminAssessments();
+      }
+    };
+
+    // TAB 2: SKOR & EXPORT REPORT
+    async function renderAdminScores() {
+      const container = document.getElementById("adminTabContent");
+      const q = currentUser.role === "super"
+        ? collection(db, "submissions")
+        : query(collection(db, "submissions"), where("owner_username", "==", currentUser.username));
+
+      const snap = await getDocs(q);
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
+      window._cachedSubmissions = rows;
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="font-bold text-base text-slate-800">Rekap Nilai Peserta (${rows.length} Data)</h2>
+            <button onclick="downloadCSVReport()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl">
+              ⬇ Download Report Nilai & Rincian (.CSV)
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-600 border-b">
+                <tr>
+                  <th class="p-3">Waktu</th>
+                  <th class="p-3">Nama Peserta</th>
+                  <th class="p-3">Kelas</th>
+                  <th class="p-3">Mata Pelajaran</th>
+                  <th class="p-3">Tipe</th>
+                  <th class="p-3">Skor</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rows.map(r => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}</td>
+                    <td class="p-3 font-bold text-slate-800">${r.nama_siswa}</td>
+                    <td class="p-3">${r.kelas_siswa}</td>
+                    <td class="p-3">${r.mapel}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${r.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">${r.tipe === 'kisi_kisi' ? 'Latihan' : 'Ujian'}</span></td>
+                    <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.downloadCSVReport = () => {
+      const rows = window._cachedSubmissions || [];
+      if (!rows.length) return alert("Belum ada data nilai untuk diunduh.");
+
+      let csv = "Waktu,Nama Peserta,Kelas,Mata Pelajaran,Kategori,Nilai Akhir,Rincian Jawaban\n";
+      rows.forEach(r => {
+        const rincian = (r.detail || []).map(d => `No.${d.no}:${d.benar ? 'Benar' : 'Salah'}(Jwb:${d.jawaban_siswa})`).join(" | ");
+        csv += `"${r.submitted_at || ''}","${r.nama_siswa}","${r.kelas_siswa}","${r.mapel}","${r.tipe}","${r.skor}","${rincian.replace(/"/g, '""')}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `Report_CerdasEval_${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+    };
+
+    // TAB 3: KELOLA SUB-ADMIN (SUPER ADMIN ONLY)
+    async function renderAdminUsers() {
+      const container = document.getElementById("adminTabContent");
+      const snap = await getDocs(collection(db, "sub_admins"));
+      const users = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      container.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
+          <h2 class="font-bold text-base text-slate-800 mb-3">+ Tambah Akun Sub-Admin</h2>
+          <div class="grid sm:grid-cols-3 gap-3">
+            <input id="newSubName" placeholder="Nama Pengajar / Admin" class="px-3.5 py-2 rounded-xl border text-sm" />
+            <input id="newSubUser" placeholder="Username (huruf kecil tanpa spasi)" class="px-3.5 py-2 rounded-xl border text-sm" />
+            <input id="newSubPin" type="text" inputmode="numeric" placeholder="PIN Angka (4-6 digit)" class="px-3.5 py-2 rounded-xl border text-sm" />
+          </div>
+          <button onclick="addSubAdminUser()" class="btn-primary text-white text-xs font-bold px-5 py-2.5 rounded-xl mt-3">Simpan Sub-Admin</button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h3 class="font-bold text-base text-slate-800 mb-3">Daftar Sub-Admin Terdaftar</h3>
+          <div class="space-y-2">
+            ${users.map(u => `
+              <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100">
+                <div>
+                  <p class="font-bold text-sm text-slate-800">${u.nama_guru} <span class="text-xs font-normal text-slate-500">(@${u.username})</span></p>
+                  <p class="text-xs text-slate-500">PIN: <strong>${u.pin}</strong> • Status: ${u.aktif ? 'Aktif' : 'Nonaktif'}</p>
+                </div>
+                <div class="flex gap-2 text-xs font-bold">
+                  <button onclick="toggleSubUser('${u.id}', ${!u.aktif})" class="px-3 py-1.5 rounded-lg border">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                  <button onclick="deleteSubUser('${u.id}')" class="px-3 py-1.5 rounded-lg text-red-600">Hapus</button>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    window.addSubAdminUser = async () => {
+      const nama_guru = document.getElementById("newSubName").value.trim();
+      const username = document.getElementById("newSubUser").value.trim().toLowerCase();
+      const pin = document.getElementById("newSubPin").value.trim();
+      if (!nama_guru || !username || !pin) return alert("Lengkapi semua kolom Sub-Admin.");
+
+      await addDoc(collection(db, "sub_admins"), { nama_guru, username, pin, aktif: true, created_at: new Date().toISOString() });
+      renderAdminUsers();
+    };
+
+    window.toggleSubUser = async (id, state) => {
+      await updateDoc(doc(db, "sub_admins", id), { aktif: state });
+      renderAdminUsers();
+    };
+
+    window.deleteSubUser = async (id) => {
+      if (confirm("Hapus akun Sub-Admin ini?")) {
+        await deleteDoc(doc(db, "sub_admins", id));
+        renderAdminUsers();
+      }
+    };
+  </script>
+</body>
+</html>
