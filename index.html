@@ -495,7 +495,7 @@
       const maxPerQuestion = 100 / currentQuestions.length;
       const detailJawaban = [];
 
-      const letters = ["A", "B", "C", "D", "E"];
+      const letters = ["A", "B", "C", "D", "E", "F", "G", "H"];
       const formatOptionText = (q, val) => {
         if (val === undefined || val === null || val === "") return "(Kosong)";
         if (q.tipe === "pg" && Array.isArray(q.opsi)) {
@@ -504,6 +504,22 @@
         }
         if (q.tipe === "pg_kompleks" && Array.isArray(val) && Array.isArray(q.opsi)) {
           return val.map(i => q.opsi[Number(i)] ? `${letters[Number(i)]}. ${q.opsi[Number(i)]}` : i).join("; ");
+        }
+        if (q.tipe === "menjodohkan" && Array.isArray(q.opsi)) {
+          const strVal = String(val).trim();
+          const letterMatch = strVal.toUpperCase().match(/^([A-Z])(?:\s*-\s*(.*))?$/);
+          if (letterMatch) {
+            const letter = letterMatch[1];
+            const idx = letters.indexOf(letter);
+            if (idx > -1 && q.opsi[idx]) {
+              const optClean = String(q.opsi[idx]).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+              return `${letter} - ${optClean}`;
+            }
+          }
+          const foundIdx = q.opsi.findIndex(o => String(o).toLowerCase() === strVal.toLowerCase());
+          if (foundIdx > -1) {
+            return `${letters[foundIdx] || foundIdx + 1} - ${q.opsi[foundIdx]}`;
+          }
         }
         return String(val);
       };
