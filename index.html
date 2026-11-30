@@ -123,10 +123,9 @@
     const SUPER_ADMIN_GATE_KEY = "esefha";
     const MAX_UPLOAD_SIZE_MB = 3;
     const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-    const MAX_UPLOAD_SIZE_MB = 3;
-    const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
     const SUB_ADMIN_SESSION_HOURS = 9;
     const SUB_ADMIN_SESSION_MS = SUB_ADMIN_SESSION_HOURS * 60 * 60 * 1000;
+
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -239,7 +238,7 @@
       return `${yyyy}-${mm}-${dd}`;
     }
 
-    // INIT
+    // ==================== BATAS SESI LOGIN SUB-ADMIN (9 JAM) ====================
     function isSubAdminSessionExpired(sessionObj) {
       if (!sessionObj || sessionObj.role !== "sub") return false;
       if (!sessionObj.expiresAt) return true;
@@ -259,94 +258,6 @@
     setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
 
     // INIT
-    function isSubAdminSessionExpired(sessionObj) {
-      if (!sessionObj || sessionObj.role !== "sub") return false;
-      if (!sessionObj.expiresAt) return true;
-      return Date.now() >= Number(sessionObj.expiresAt);
-    }
-
-    function enforceSubAdminSessionTimeout() {
-      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
-        sessionStorage.removeItem("cerdaseval_sub");
-        currentUser = null;
-        renderHeader();
-        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
-        goHome();
-      }
-    }
-
-    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
-
-    // INIT
-    function isSubAdminSessionExpired(sessionObj) {
-      if (!sessionObj || sessionObj.role !== "sub") return false;
-      if (!sessionObj.expiresAt) return true;
-      return Date.now() >= Number(sessionObj.expiresAt);
-    }
-
-    function enforceSubAdminSessionTimeout() {
-      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
-        sessionStorage.removeItem("cerdaseval_sub");
-        currentUser = null;
-        renderHeader();
-        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
-        goHome();
-      }
-    }
-
-    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
-
-    // INIT
-    function isSubAdminSessionExpired(sessionObj) {
-      if (!sessionObj || sessionObj.role !== "sub") return false;
-      if (!sessionObj.expiresAt) return true;
-      return Date.now() >= Number(sessionObj.expiresAt);
-    }
-
-    function enforceSubAdminSessionTimeout() {
-      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
-        sessionStorage.removeItem("cerdaseval_sub");
-        currentUser = null;
-        renderHeader();
-        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
-        goHome();
-      }
-    }
-
-    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
-
-    function isSubAdminSessionExpired(sessionObj) {
-      if (!sessionObj || sessionObj.role !== "sub") return false;
-      if (!sessionObj.expiresAt) return true;
-      return Date.now() >= Number(sessionObj.expiresAt);
-    }
-
-    function enforceSubAdminSessionTimeout() {
-      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
-        sessionStorage.removeItem("cerdaseval_sub");
-        currentUser = null;
-        renderHeader();
-        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
-        goHome();
-      }
-    }
-
-    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
-
-    function isSubAdminSessionExpired(sessionObj) {
-      if (!sessionObj || sessionObj.role !== "sub") return false;
-      if (!sessionObj.expiresAt) return true;
-      return Date.now() >= Number(sessionObj.expiresAt);
-    }
-    function enforceSubAdminSessionTimeout() {
-      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
-        sessionStorage.removeItem("cerdaseval_sub");
-        currentUser = null;
-        renderHeader();
-        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
-        goHome();
-      }
-    }
     window.addEventListener("DOMContentLoaded", async () => {
       updateOnlineStatus();
       const savedSub = sessionStorage.getItem("cerdaseval_sub");
@@ -587,9 +498,7 @@
             }
             return alert(`Peserta atas nama "${nama}" (${kelas}) sudah tercatat mengirimkan jawaban pada ujian ini. Pengiriman ganda tidak diizinkan.`);
           }
-        } catch (_) {
-          // Lanjut bila pengecekan awal terkendala jaringan; validasi ulang tetap dilakukan saat submitQuiz()
-        }
+        } catch (_) {}
       }
 
       studentInfo = { nama, kelas };
@@ -811,7 +720,6 @@
       btnSubmit.disabled = true;
       btnSubmit.textContent = "Memverifikasi & menyimpan...";
 
-      // CEK GANDA DI FIRESTORE AGAR TIDAK BISA KIRIM 2X LEWAT INCOGNITO / GANTI PERANGKAT
       if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
         try {
           const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, studentInfo.nama, studentInfo.kelas);
@@ -1015,12 +923,15 @@
         }
       }
 
+      const nowMs = Date.now();
       currentUser = {
         id: docSnap.id,
         role: "sub",
         username: data.username,
         name: data.nama_guru,
-        sekolah: data.asal_sekolah || ""
+        sekolah: data.asal_sekolah || "",
+        loginAt: nowMs,
+        expiresAt: nowMs + SUB_ADMIN_SESSION_MS
       };
       sessionStorage.setItem("cerdaseval_sub", JSON.stringify(currentUser));
       closeLoginModal();
@@ -1310,7 +1221,8 @@
       document.getElementById("filterAssessSort").value = "newest";
       applyAssessmentsFilter();
     };
-function formatAssessmentKeyDisplay(q) {
+
+    function formatAssessmentKeyDisplay(q) {
       const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
       if (q.tipe === "pg" && Array.isArray(q.opsi)) {
         const kIdx = Number(q.kunci);
@@ -1329,6 +1241,7 @@ function formatAssessmentKeyDisplay(q) {
       }
       return String(q.kunci ?? "-");
     }
+
     window.openAssessmentPreviewModal = (idx) => {
       const item = (window._cachedAssessments || [])[idx];
       if (!item) return;
@@ -1412,6 +1325,7 @@ function formatAssessmentKeyDisplay(q) {
     };
 
     window.closeAssessmentPreviewModal = () => document.getElementById("assessmentPreviewModal").classList.add("hidden");
+
     // ==================== CETAK NASKAH SOAL (DENGAN / TANPA KUNCI & PEMBAHASAN) ====================
     window.printAssessmentSheet = (idx, withAnswerKey = false) => {
       const item = (window._cachedAssessments || [])[idx];
