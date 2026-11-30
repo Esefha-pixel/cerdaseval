@@ -121,6 +121,8 @@
 
     const SUPER_ADMIN_EMAIL = "ringgozsfh@gmail.com";
     const SUPER_ADMIN_GATE_KEY = "esefha";
+    const MAX_UPLOAD_SIZE_MB = 3;
+    const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -192,6 +194,16 @@
       try {
         localStorage.removeItem(getDraftKey(assessmentId));
       } catch (_) {}
+    }
+
+    function getLocalDateStr(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return "";
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
     }
 
     // INIT
@@ -894,6 +906,17 @@
       }
     };
 
+    // VALIDASI UKURAN FILE UPLOAD
+    window.validateSelectedUploadFile = (input) => {
+      if (!input.files || !input.files.length) return;
+      const file = input.files[0];
+      if (file.size > MAX_UPLOAD_BYTES) {
+        const sizeMB = (file.size / (1024 * 1024)).toFixed(2);
+        alert(`Ukuran file terlalu besar (${sizeMB} MB). Batas maksimal adalah ${MAX_UPLOAD_SIZE_MB} MB.\n\nTips: Jika dokumen berisi banyak gambar resolusi tinggi, kompres gambar di Word/PDF terlebih dahulu atau salin teks soalnya ke kotak di bawah.`);
+        input.value = "";
+      }
+    };
+
     // TAB 1: KELOLA & UPLOAD PAKET SOAL
     async function renderAdminAssessments() {
       const container = document.getElementById("adminTabContent");
@@ -904,6 +927,8 @@
       const snap = await getDocs(q);
       const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
       window._cachedAssessments = list;
+
+      const isSuper = currentUser.role === "super";
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
@@ -918,7 +943,8 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-600 mb-1">Pilih File (.docx / .pdf)</label>
-              <input id="uploadFile" type="file" accept=".docx,.pdf,.txt" class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              <input id="uploadFile" type="file" accept=".docx,.pdf,.txt" onchange="validateSelectedUploadFile(this)" class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+              <p class="text-[11px] text-slate-500 mt-1">Maksimal <strong>3 MB</strong>. Jika berisi banyak gambar resolusi tinggi, kompres gambar di Word/PDF terlebih dahulu.</p>
             </div>
           </div>
           <div class="mb-4">
@@ -946,37 +972,42 @@
           <div id="previewEditorArea" class="mt-6"></div>
         </div>
 
-        <h3 class="font-bold text-base text-slate-800 mb-3">Riwayat Paket Soal (${list.length})</h3>
-        <div class="space-y-3">
-          ${list.map((item, idx) => `
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div class="flex flex-wrap items-center gap-2 mb-1">
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${item.aktif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
-                    ${item.aktif ? '● Aktif' : '○ Nonaktif'}
-                  </span>
-                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
-                    ${item.tipe === 'kisi_kisi' ? 'Kisi-Kisi AI' : 'Soal Tetap'}
-                  </span>
-                  ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-500">Oleh: <strong>${item.owner_name || item.owner_username}</strong>${item.owner_sekolah ? ' (🏫 ' + item.owner_sekolah + ')' : ''}</span>` : ''}
-                </div>
-                <h4 class="font-bold text-slate-800">${item.mapel} <span class="font-normal text-xs text-slate-500">(${item.kelas || '-'})</span></h4>
-                <p class="text-xs text-slate-500">${(item.items || []).length} butir • ${item.pin_akses ? 'PIN: ' + item.pin_akses : 'Tanpa PIN'}</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-                <button onclick="openAssessmentPreviewModal(${idx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
-                ${item.tipe === 'soal_tetap' ? `
-                  <button onclick="generateKisiFromAssessment(${idx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
-                ` : ''}
-                <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">🔗 Salin Link</button>
-                <button onclick="toggleAssessmentActive('${item.id}', ${!item.aktif})" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
-                  ${item.aktif ? 'Sembunyikan' : 'Tayangkan'}
-                </button>
-                <button onclick="deleteAssessment('${item.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50">Hapus</button>
-              </div>
-            </div>
-          `).join("")}
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="font-bold text-base text-slate-800">Riwayat Paket Soal (<span id="assessmentFilteredCount">${list.length}</span> / ${list.length})</h3>
         </div>
+
+        <!-- FILTER RIWAYAT PAKET SOAL -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-4 shadow-sm">
+          <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div class="lg:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Cari Mapel / Kelas ${isSuper ? '/ Guru' : ''}</label>
+              <input id="filterAssessSearch" type="text" oninput="applyAssessmentsFilter()" placeholder="${isSuper ? 'Ketik mapel, kelas, atau nama guru...' : 'Ketik mata pelajaran atau kelas...'}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-blue-600" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Upload (Dari)</label>
+              <input id="filterAssessDateFrom" type="date" onchange="applyAssessmentsFilter()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal Upload (Sampai)</label>
+              <input id="filterAssessDateTo" type="date" onchange="applyAssessmentsFilter()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+            </div>
+            <div class="flex gap-2">
+              <div class="flex-1">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Urutkan</label>
+                <select id="filterAssessSort" onchange="applyAssessmentsFilter()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="newest">Terbaru</option>
+                  <option value="oldest">Terlama</option>
+                  <option value="mapel_az">Mapel A–Z</option>
+                </select>
+              </div>
+              <button onclick="resetAssessmentsFilter()" title="Reset Filter" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-600">
+                Reset
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="assessmentsListContainer" class="space-y-3"></div>
 
         <!-- MODAL DOUBLE CHECK ISI PAKET SOAL / KISI-KISI -->
         <div id="assessmentPreviewModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -1003,7 +1034,92 @@
           </div>
         </div>
       `;
+
+      applyAssessmentsFilter();
     }
+
+    window.applyAssessmentsFilter = () => {
+      const all = window._cachedAssessments || [];
+      const keyword = (document.getElementById("filterAssessSearch")?.value || "").trim().toLowerCase();
+      const dateFrom = document.getElementById("filterAssessDateFrom")?.value || "";
+      const dateTo = document.getElementById("filterAssessDateTo")?.value || "";
+      const sortBy = document.getElementById("filterAssessSort")?.value || "newest";
+
+      let filtered = all.map((item, originalIdx) => ({ ...item, _originalIdx: originalIdx })).filter(item => {
+        if (keyword) {
+          const hay = [
+            item.mapel,
+            item.kelas,
+            item.semester,
+            item.owner_name,
+            item.owner_username,
+            item.owner_sekolah
+          ].filter(Boolean).join(" ").toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        const itemDate = getLocalDateStr(item.created_at);
+        if (dateFrom && (!itemDate || itemDate < dateFrom)) return false;
+        if (dateTo && (!itemDate || itemDate > dateTo)) return false;
+        return true;
+      });
+
+      if (sortBy === "oldest") {
+        filtered.sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+      } else if (sortBy === "mapel_az") {
+        filtered.sort((a, b) => (a.mapel || "").localeCompare(b.mapel || ""));
+      } else {
+        filtered.sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
+      }
+
+      const countEl = document.getElementById("assessmentFilteredCount");
+      if (countEl) countEl.textContent = filtered.length;
+
+      const listContainer = document.getElementById("assessmentsListContainer");
+      if (!listContainer) return;
+
+      if (!filtered.length) {
+        listContainer.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs text-slate-500">Tidak ada paket soal yang sesuai dengan filter pencarian.</div>`;
+        return;
+      }
+
+      listContainer.innerHTML = filtered.map(item => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 mb-1">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${item.aktif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
+                ${item.aktif ? '● Aktif' : '○ Nonaktif'}
+              </span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                ${item.tipe === 'kisi_kisi' ? 'Kisi-Kisi AI' : 'Soal Tetap'}
+              </span>
+              ${item.created_at ? `<span class="text-[11px] text-slate-400">📅 ${new Date(item.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>` : ''}
+              ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-500">Oleh: <strong>${item.owner_name || item.owner_username}</strong>${item.owner_sekolah ? ' (🏫 ' + item.owner_sekolah + ')' : ''}</span>` : ''}
+            </div>
+            <h4 class="font-bold text-slate-800">${item.mapel} <span class="font-normal text-xs text-slate-500">(${item.kelas || '-'})</span></h4>
+            <p class="text-xs text-slate-500">${(item.items || []).length} butir • ${item.pin_akses ? 'PIN: ' + item.pin_akses : 'Tanpa PIN'}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+            <button onclick="openAssessmentPreviewModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
+            ${item.tipe === 'soal_tetap' ? `
+              <button onclick="generateKisiFromAssessment(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
+            ` : ''}
+            <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">🔗 Salin Link</button>
+            <button onclick="toggleAssessmentActive('${item.id}', ${!item.aktif})" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
+              ${item.aktif ? 'Sembunyikan' : 'Tayangkan'}
+            </button>
+            <button onclick="deleteAssessment('${item.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50">Hapus</button>
+          </div>
+        </div>
+      `).join("");
+    };
+
+    window.resetAssessmentsFilter = () => {
+      document.getElementById("filterAssessSearch").value = "";
+      document.getElementById("filterAssessDateFrom").value = "";
+      document.getElementById("filterAssessDateTo").value = "";
+      document.getElementById("filterAssessSort").value = "newest";
+      applyAssessmentsFilter();
+    };
 
     window.openAssessmentPreviewModal = (idx) => {
       const item = (window._cachedAssessments || [])[idx];
@@ -1374,6 +1490,11 @@
 
       if (!fileInput.files.length && !rawText) return alert("Pilih file .docx/.pdf atau tempel teks terlebih dahulu.");
 
+      if (fileInput.files.length > 0 && fileInput.files[0].size > MAX_UPLOAD_BYTES) {
+        const sizeMB = (fileInput.files[0].size / (1024 * 1024)).toFixed(2);
+        return alert(`Ukuran file (${sizeMB} MB) melebihi batas maksimal ${MAX_UPLOAD_SIZE_MB} MB. Silakan kompres file terlebih dahulu.`);
+      }
+
       btn.disabled = true;
       btn.classList.add("opacity-60", "cursor-not-allowed");
 
@@ -1563,15 +1684,67 @@
       const snap = await getDocs(q);
       const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
       window._cachedSubmissions = rows;
+      window._filteredSubmissions = rows;
+
+      const uniqueClasses = [...new Set(rows.map(r => (r.kelas_siswa || "").trim()).filter(Boolean))].sort();
+      const uniqueMapels = [...new Set(rows.map(r => (r.mapel || "").trim()).filter(Boolean))].sort();
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h2 class="font-bold text-base text-slate-800">Rekap Nilai Peserta (${rows.length} Data)</h2>
+            <h2 class="font-bold text-base text-slate-800">Rekap Nilai Peserta (<span id="scoreFilteredCount">${rows.length}</span> / ${rows.length} Data)</h2>
             <button onclick="downloadCSVReport()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl">
               ⬇ Download Excel / CSV Rapi
             </button>
           </div>
+
+          <!-- FILTER REKAP NILAI PESERTA -->
+          <div class="bg-slate-50 rounded-xl border border-slate-200 p-3.5 mb-4">
+            <div class="grid sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+              <div class="lg:col-span-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Cari Nama Peserta / Kelas / Mapel</label>
+                <input id="filterScoreSearch" type="text" oninput="applyScoresFilter()" placeholder="Ketik nama siswa, kelas, atau mapel..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:outline-none focus:border-blue-600" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Kelas</label>
+                <select id="filterScoreClass" onchange="applyScoresFilter()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="">Semua Kelas</option>
+                  ${uniqueClasses.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+                <select id="filterScoreMapel" onchange="applyScoresFilter()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                  <option value="">Semua Mapel</option>
+                  ${uniqueMapels.map(m => `<option value="${m.replace(/"/g, '&quot;')}">${m}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Dari Tanggal</label>
+                <input id="filterScoreDateFrom" type="date" onchange="applyScoresFilter()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Sampai Tanggal</label>
+                <input id="filterScoreDateTo" type="date" onchange="applyScoresFilter()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-200/80">
+              <div class="flex items-center gap-2 text-xs">
+                <span class="font-bold text-slate-600">Urutkan:</span>
+                <select id="filterScoreSort" onchange="applyScoresFilter()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-semibold">
+                  <option value="newest">Waktu Terbaru</option>
+                  <option value="oldest">Waktu Terlama</option>
+                  <option value="score_desc">Skor Tertinggi</option>
+                  <option value="score_asc">Skor Terendah</option>
+                  <option value="name_az">Nama Peserta A–Z</option>
+                </select>
+              </div>
+              <button onclick="resetScoresFilter()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-600">
+                Reset Filter
+              </button>
+            </div>
+          </div>
+
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-600 border-b">
@@ -1584,25 +1757,7 @@
                   <th class="p-3 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${rows.map((r, idx) => `
-                  <tr class="hover:bg-slate-50">
-                    <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}</td>
-                    <td class="p-3 font-bold text-slate-800">${r.nama_siswa}</td>
-                    <td class="p-3">${r.kelas_siswa}</td>
-                    <td class="p-3">${r.mapel}</td>
-                    <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
-                    <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
-                      <button onclick="openStudentReportModal(${idx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold">
-                        📄 Lihat Rincian
-                      </button>
-                      <button onclick="deleteSubmission('${r.id}', '${(r.nama_siswa || '').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold">
-                        🗑️ Hapus
-                      </button>
-                    </td>
-                  </tr>
-                `).join("")}
-              </tbody>
+              <tbody id="scoresTableBody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
@@ -1621,7 +1776,85 @@
           </div>
         </div>
       `;
+
+      applyScoresFilter();
     }
+
+    window.applyScoresFilter = () => {
+      const all = window._cachedSubmissions || [];
+      const keyword = (document.getElementById("filterScoreSearch")?.value || "").trim().toLowerCase();
+      const selClass = document.getElementById("filterScoreClass")?.value || "";
+      const selMapel = document.getElementById("filterScoreMapel")?.value || "";
+      const dateFrom = document.getElementById("filterScoreDateFrom")?.value || "";
+      const dateTo = document.getElementById("filterScoreDateTo")?.value || "";
+      const sortBy = document.getElementById("filterScoreSort")?.value || "newest";
+
+      let filtered = all.map((r, originalIdx) => ({ ...r, _originalIdx: originalIdx })).filter(r => {
+        if (keyword) {
+          const hay = [r.nama_siswa, r.kelas_siswa, r.mapel].filter(Boolean).join(" ").toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        if (selClass && (r.kelas_siswa || "").trim() !== selClass) return false;
+        if (selMapel && (r.mapel || "").trim() !== selMapel) return false;
+        const subDate = getLocalDateStr(r.submitted_at);
+        if (dateFrom && (!subDate || subDate < dateFrom)) return false;
+        if (dateTo && (!subDate || subDate > dateTo)) return false;
+        return true;
+      });
+
+      if (sortBy === "oldest") {
+        filtered.sort((a, b) => (a.submitted_at || "").localeCompare(b.submitted_at || ""));
+      } else if (sortBy === "score_desc") {
+        filtered.sort((a, b) => Number(b.skor || 0) - Number(a.skor || 0));
+      } else if (sortBy === "score_asc") {
+        filtered.sort((a, b) => Number(a.skor || 0) - Number(b.skor || 0));
+      } else if (sortBy === "name_az") {
+        filtered.sort((a, b) => (a.nama_siswa || "").localeCompare(b.nama_siswa || ""));
+      } else {
+        filtered.sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
+      }
+
+      window._filteredSubmissions = filtered;
+
+      const countEl = document.getElementById("scoreFilteredCount");
+      if (countEl) countEl.textContent = filtered.length;
+
+      const tbody = document.getElementById("scoresTableBody");
+      if (!tbody) return;
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500">Tidak ada data nilai peserta yang sesuai dengan filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}</td>
+          <td class="p-3 font-bold text-slate-800">${r.nama_siswa}</td>
+          <td class="p-3">${r.kelas_siswa}</td>
+          <td class="p-3">${r.mapel}</td>
+          <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
+          <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
+            <button onclick="openStudentReportModal(${r._originalIdx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold">
+              📄 Lihat Rincian
+            </button>
+            <button onclick="deleteSubmission('${r.id}', '${(r.nama_siswa || '').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold">
+              🗑️ Hapus
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    };
+
+    window.resetScoresFilter = () => {
+      document.getElementById("filterScoreSearch").value = "";
+      document.getElementById("filterScoreClass").value = "";
+      document.getElementById("filterScoreMapel").value = "";
+      document.getElementById("filterScoreDateFrom").value = "";
+      document.getElementById("filterScoreDateTo").value = "";
+      document.getElementById("filterScoreSort").value = "newest";
+      applyScoresFilter();
+    };
 
     window.deleteSubmission = async (id, studentName) => {
       if (confirm(`Hapus hasil kerja milik "${studentName}" secara permanen?`)) {
@@ -1689,7 +1922,7 @@
     };
 
     window.downloadCSVReport = () => {
-      const rows = window._cachedSubmissions || [];
+      const rows = window._filteredSubmissions || window._cachedSubmissions || [];
       if (!rows.length) return alert("Belum ada data nilai untuk diunduh.");
 
       let csv = "\uFEFFWaktu;Nama Peserta;Kelas;Mata Pelajaran;Nilai Akhir;No Soal;Pertanyaan;Jawaban Peserta;Kunci Jawaban;Status;Pembahasan\n";
