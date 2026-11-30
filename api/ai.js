@@ -14,6 +14,33 @@ function parseCleanJSON(text) {
   return JSON.parse(cleaned);
 }
 
+async function generateWithFallback(genAI, parts) {
+  const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash-lite"];
+  let lastError = null;
+
+  for (const modelName of models) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: "application/json" },
+        });
+        return await model.generateContent(parts);
+      } catch (err) {
+        lastError = err;
+        const msg = err.message || "";
+        const isBusy = msg.includes("503") || msg.includes("429") || msg.toLowerCase().includes("high demand");
+        if (isBusy) {
+          await new Promise((r) => setTimeout(r, 1500));
+          continue;
+        }
+        break; // Jika error 404/lainnya, langsung pindah ke model berikutnya
+      }
+    }
+  }
+  throw lastError;
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -27,19 +54,13 @@ export default async function handler(req, res) {
   try {
     const { action, fileBase64, fileName, mimeType, rawText, uploadCategory, kisiList } = req.body;
     const genAI = new GoogleGenerativeAI(apiKey);
-    const model = genAI.getGenerativeModel({
-      model: "gemini-3.8-flash",
-      generationConfig: { responseMimeType: "application/json" },
-    });
 
-    // 1. EKSTRAK TEKS / HTML DARI FILE (.docx / .pdf / teks)
     let extractedContent = rawText || "";
     let pdfPart = null;
 
     if (fileBase64) {
       const buffer = Buffer.from(fileBase64, "base64");
       if (fileName && fileName.toLowerCase().endsWith(".docx")) {
-        // Menggunakan convertToHtml agar warna teks merah (kunci jawaban) tetap terbaca!
         const result = await mammoth.convertToHtml({
           buffer,
           styleMap: [
@@ -60,7 +81,6 @@ export default async function handler(req, res) {
       }
     }
 
-    // 2. AKSI: PARSE UPLOAD (KISI-KISI ATAU SOAL SIAP PAKAI)
     if (action === "parse_upload") {
       if (uploadCategory === "kisi_kisi") {
         const prompt = `Kamu adalah pakar evaluasi pendidikan Indonesia. Analisa dokumen kisi-kisi berikut dan deteksi otomatis mata pelajaran, jenjang/kelas, serta kategori semester/tes.
@@ -85,7 +105,7 @@ Konten dokumen:
 ${extractedContent}`;
 
         const parts = pdfPart ? [prompt, pdfPart] : [prompt];
-        const result = await model.generateContent(parts);
+        const result = await generateWithFallback(genAI, parts);
         return res.status(200).json(parseCleanJSON(result.response.text()));
       }
 
@@ -122,12 +142,11 @@ Konten dokumen:
 ${extractedContent}`;
 
         const parts = pdfPart ? [prompt, pdfPart] : [prompt];
-        const result = await model.generateContent(parts);
+        const result = await generateWithFallback(genAI, parts);
         return res.status(200).json(parseCleanJSON(result.response.text()));
       }
     }
 
-    // 3. AKSI: GENERATE SOAL BARU DARI KISI-KISI
     if (action === "generate_from_kisi") {
       const prompt = `Buatkan paket soal baru yang segar, variatif, dan tidak monoton berdasarkan daftar indikator kisi-kisi berikut.
 Gunakan bahasa yang sesuai dengan jenjang kelasnya. Jika indikator menyebutkan gambar (seperti bangun datar, balok satuan, posisi benda, pola gambar), buatkan kode SVG sederhana yang bersih dan jelas (lebar max 280px, tinggi max 160px) pada field "svg".
@@ -149,7 +168,7 @@ Kembalikan HANYA JSON dengan format:
 Data Kisi-Kisi:
 ${JSON.stringify(kisiList)}`;
 
-      const result = await model.generateContent(prompt);
+      const result = await generateWithFallback(genAI, [prompt]);
       return res.status(200).json(parseCleanJSON(result.response.text()));
     }
 
