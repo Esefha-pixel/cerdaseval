@@ -138,6 +138,36 @@
     let adminTab = "assessments";
     let isQuizInProgress = false;
 
+    // ==================== HELPER NORMALISASI & URL GAMBAR ====================
+    function normalizeIdentity(str) {
+      return String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function normalizeImageUrl(rawUrl) {
+      const url = String(rawUrl || "").trim();
+      if (!url) return "";
+      const driveFileMatch = url.match(/drive\.google\.com\/file\/d\/([^/]+)/i);
+      if (driveFileMatch) {
+        return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
+      }
+      const driveIdMatch = url.match(/drive\.google\.com\/open\?id=([^&]+)/i);
+      if (driveIdMatch) {
+        return `https://drive.google.com/uc?export=view&id=${driveIdMatch[1]}`;
+      }
+      return url;
+    }
+
+    async function hasAlreadySubmittedInFirestore(assessmentId, nama, kelas) {
+      const normName = normalizeIdentity(nama);
+      const normClass = normalizeIdentity(kelas);
+      const q = query(collection(db, "submissions"), where("assessment_id", "==", assessmentId));
+      const snap = await getDocs(q);
+      return snap.docs.some(d => {
+        const data = d.data();
+        return normalizeIdentity(data.nama_siswa) === normName && normalizeIdentity(data.kelas_siswa) === normClass;
+      });
+    }
+
     // ==================== DETEKSI KONEKSI & AUTO-SAVE DRAFT ====================
     function updateOnlineStatus() {
       const banner = document.getElementById("networkBanner");
@@ -402,7 +432,7 @@
                 <input id="inputExamToken" type="text" placeholder="Masukkan kode token dari pengajar" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-blue-600" />
               </div>
             ` : ''}
-            <button onclick="startQuizSession()" class="w-full btn-primary text-white font-bold py-3 rounded-xl shadow-md transition mt-2">
+            <button id="btnStartQuizSession" onclick="startQuizSession()" class="w-full btn-primary text-white font-bold py-3 rounded-xl shadow-md transition mt-2">
               Mulai Mengerjakan &rarr;
             </button>
           </div>
@@ -422,10 +452,28 @@
         }
       }
 
+      const btnStart = document.getElementById("btnStartQuizSession");
       if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
-        const lockKey = `done_${currentQuiz.id}_${nama.toLowerCase()}_${kelas.toLowerCase()}`;
+        const lockKey = `done_${currentQuiz.id}_${normalizeIdentity(nama)}_${normalizeIdentity(kelas)}`;
         if (localStorage.getItem(lockKey)) {
           return alert("Kamu sudah pernah mengirimkan jawaban untuk ujian ini dari perangkat ini.");
+        }
+        if (btnStart) {
+          btnStart.disabled = true;
+          btnStart.textContent = "Memeriksa status peserta...";
+        }
+        try {
+          const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, nama, kelas);
+          if (alreadyInDb) {
+            localStorage.setItem(lockKey, "1");
+            if (btnStart) {
+              btnStart.disabled = false;
+              btnStart.innerHTML = "Mulai Mengerjakan &rarr;";
+            }
+            return alert(`Peserta atas nama "${nama}" (${kelas}) sudah tercatat mengirimkan jawaban pada ujian ini. Pengiriman ganda tidak diizinkan.`);
+          }
+        } catch (_) {
+          // Lanjut bila pengecekan awal terkendala jaringan; validasi ulang tetap dilakukan saat submitQuiz()
         }
       }
 
@@ -510,13 +558,16 @@
         </div>
 
         <div class="space-y-5">
-          ${currentQuestions.map((q, idx) => `
+          ${currentQuestions.map((q, idx) => {
+            const imgSrc = normalizeImageUrl(q.image_url);
+            return `
             <div id="qcard_${idx}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
               <div class="flex items-start gap-3 mb-3">
                 <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
                 <div class="flex-1">
                   <span class="text-[11px] uppercase tracking-wider font-bold text-slate-400 block mb-1">${formatTipeLabel(q.tipe)}</span>
                   <p class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">${q.pertanyaan}</p>
+                  ${imgSrc ? `<div class="my-3"><img src="${imgSrc}" alt="Gambar Soal ${idx + 1}" class="max-h-72 rounded-xl border border-slate-200 object-contain bg-white p-1" onerror="this.style.display='none'" /></div>` : ''}
                   ${q.svg ? `<div class="my-3 p-3 bg-slate-50 rounded-xl inline-block border border-slate-100">${q.svg}</div>` : ''}
                 </div>
               </div>
@@ -526,7 +577,8 @@
               </div>
               <div id="feedback_${idx}" class="hidden pl-0 sm:pl-10 mt-3 pt-3 border-t border-slate-100 text-xs"></div>
             </div>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
       `;
 
@@ -642,7 +694,27 @@
 
       const btnSubmit = document.getElementById("btnSubmitQuiz");
       btnSubmit.disabled = true;
-      btnSubmit.textContent = "Menyimpan jawaban...";
+      btnSubmit.textContent = "Memverifikasi & menyimpan...";
+
+      // CEK GANDA DI FIRESTORE AGAR TIDAK BISA KIRIM 2X LEWAT INCOGNITO / GANTI PERANGKAT
+      if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
+        try {
+          const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, studentInfo.nama, studentInfo.kelas);
+          if (alreadyInDb) {
+            clearQuizDraft(currentQuiz.id);
+            isQuizInProgress = false;
+            localStorage.setItem(`done_${currentQuiz.id}_${normalizeIdentity(studentInfo.nama)}_${normalizeIdentity(studentInfo.kelas)}`, "1");
+            document.getElementById("stickyQuizBar").classList.add("hidden");
+            alert(`Jawaban atas nama "${studentInfo.nama}" (${studentInfo.kelas}) sudah pernah masuk ke sistem sebelumnya. Pengiriman ulang dibatalkan.`);
+            goHome();
+            return;
+          }
+        } catch (checkErr) {
+          btnSubmit.disabled = false;
+          btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
+          return alert("Gagal memverifikasi status peserta ke server. Periksa koneksimu lalu coba tekan 'Koreksi & Selesai' lagi.");
+        }
+      }
 
       let totalPoint = 0;
       const maxPerQuestion = 100 / currentQuestions.length;
@@ -737,7 +809,7 @@
         isQuizInProgress = false;
 
         if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
-          localStorage.setItem(`done_${currentQuiz.id}_${studentInfo.nama.toLowerCase()}_${studentInfo.kelas.toLowerCase()}`, "1");
+          localStorage.setItem(`done_${currentQuiz.id}_${normalizeIdentity(studentInfo.nama)}_${normalizeIdentity(studentInfo.kelas)}`, "1");
         }
 
         currentQuestions = [];
@@ -1169,6 +1241,7 @@
           `;
         }
 
+        const imgSrc = normalizeImageUrl(q.image_url);
         return `
           <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2">
             <div class="flex items-center justify-between">
@@ -1176,6 +1249,7 @@
               <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[11px]">${formatTipeLabel(q.tipe)}</span>
             </div>
             <p class="text-sm font-medium text-slate-800 leading-relaxed">${q.pertanyaan || '-'}</p>
+            ${imgSrc ? `<div class="my-2"><img src="${imgSrc}" alt="Gambar Soal ${i + 1}" class="max-h-56 rounded-lg border border-slate-200 object-contain" onerror="this.style.display='none'" /></div>` : ''}
             ${q.svg ? `<div class="p-2.5 bg-slate-50 rounded-lg inline-block border border-slate-100">${q.svg}</div>` : ''}
             ${Array.isArray(q.opsi) && q.opsi.length > 0 ? `
               <div class="grid sm:grid-cols-2 gap-1.5 pt-1">
@@ -1586,7 +1660,9 @@
           </div>
 
           <div class="space-y-3 max-h-96 overflow-y-auto pr-1 mb-4">
-            ${items.map((it, idx) => `
+            ${items.map((it, idx) => {
+              const previewImg = normalizeImageUrl(it.image_url);
+              return `
               <div class="p-3.5 rounded-xl border border-slate-200 bg-white text-xs space-y-2">
                 <div class="flex justify-between items-center">
                   <span class="font-bold text-blue-700">Nomor ${idx + 1} (${it.tipe || 'PG'})</span>
@@ -1596,6 +1672,11 @@
                   <input onchange="updateDraftField(${idx}, 'indikator', this.value)" value="${(it.indikator || '').replace(/"/g, '&quot;')}" class="w-full px-2.5 py-1.5 border rounded-lg" />
                 ` : `
                   <textarea onchange="updateDraftField(${idx}, 'pertanyaan', this.value)" rows="2" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-bold text-slate-600">🖼️ URL Gambar (Opsional):</span>
+                    <input onchange="updateDraftImage(${idx}, this.value)" value="${(it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel link gambar / Google Drive (Pastikan akses 'Siapa saja yang memiliki link')" class="flex-1 min-w-[220px] px-2.5 py-1 border rounded-lg bg-slate-50" />
+                  </div>
+                  ${previewImg ? `<div class="pt-1"><img src="${previewImg}" alt="Pratinjau Gambar ${idx + 1}" class="max-h-36 rounded-lg border border-slate-200 object-contain" onerror="this.alt='⚠️ Link gambar tidak dapat dimuat (pastikan link publik)'" /></div>` : ''}
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-emerald-700">Kunci Jawaban:</span>
                     <input onchange="updateDraftKey(${idx}, this.value)" value='${typeof it.kunci === 'object' ? JSON.stringify(it.kunci) : it.kunci}' class="px-2.5 py-1 border rounded-lg bg-emerald-50 font-bold text-emerald-900" />
@@ -1603,7 +1684,8 @@
                   </div>
                 `}
               </div>
-            `).join("")}
+            `;
+            }).join("")}
           </div>
 
           <button onclick="publishAssessment()" class="btn-eval text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md">
@@ -1622,6 +1704,12 @@
     window.updateDraftField = (idx, field, val) => {
       const arr = draftParsedData.tipe === "kisi_kisi" ? draftParsedData.indikator : draftParsedData.soal;
       arr[idx][field] = val;
+    };
+
+    window.updateDraftImage = (idx, val) => {
+      if (!draftParsedData.soal || !draftParsedData.soal[idx]) return;
+      draftParsedData.soal[idx].image_url = normalizeImageUrl(val);
+      renderDraftPreviewEditor();
     };
 
     window.updateDraftKey = (idx, val) => {
