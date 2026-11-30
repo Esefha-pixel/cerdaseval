@@ -631,7 +631,7 @@
       }
     };
 
-   window.loginSubAdmin = async () => {
+    window.loginSubAdmin = async () => {
       const u = document.getElementById("subUsername").value.trim().toLowerCase();
       const p = document.getElementById("subPin").value.trim();
       if (!u || !p) return alert("Masukkan username dan PIN.");
@@ -643,7 +643,6 @@
       const docSnap = snap.docs[0];
       const data = docSnap.data();
 
-      // Cek masa aktif akun jika dibatasi tanggal tertentu
       if (data.valid_until) {
         const expDate = new Date(data.valid_until + "T23:59:59");
         if (new Date() > expDate) {
@@ -699,6 +698,11 @@
       if (adminTab === "users" && currentUser.role === "super") await renderAdminUsers();
     };
 
+    window.switchAdminTab = (tab) => {
+      adminTab = tab;
+      openAdminDashboard();
+    };
+
     window.openChangePinModal = async () => {
       const newPin = prompt("Masukkan PIN baru Anda (4–6 digit angka):");
       if (!newPin) return;
@@ -713,6 +717,7 @@
         alert("Gagal mengubah PIN: " + err.message);
       }
     };
+
     // TAB 1: KELOLA & UPLOAD PAKET SOAL
     async function renderAdminAssessments() {
       const container = document.getElementById("adminTabContent");
@@ -1036,7 +1041,7 @@
                   <th class="p-3">Kelas</th>
                   <th class="p-3">Mata Pelajaran</th>
                   <th class="p-3">Skor</th>
-                  <th class="p-3 text-right">Lembar Koreksi</th>
+                  <th class="p-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -1047,9 +1052,12 @@
                     <td class="p-3">${r.kelas_siswa}</td>
                     <td class="p-3">${r.mapel}</td>
                     <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
-                    <td class="p-3 text-right">
+                    <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
                       <button onclick="openStudentReportModal(${idx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold">
                         📄 Lihat Rincian
+                      </button>
+                      <button onclick="deleteSubmission('${r.id}', '${(r.nama_siswa || '').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold">
+                        🗑️ Hapus
                       </button>
                     </td>
                   </tr>
@@ -1074,6 +1082,17 @@
         </div>
       `;
     }
+
+    window.deleteSubmission = async (id, studentName) => {
+      if (confirm(`Hapus hasil kerja milik "${studentName}" secara permanen?`)) {
+        try {
+          await deleteDoc(doc(db, "submissions", id));
+          renderAdminScores();
+        } catch (err) {
+          alert("Gagal menghapus data: " + err.message);
+        }
+      }
+    };
 
     window.openStudentReportModal = (idx) => {
       const r = (window._cachedSubmissions || [])[idx];
