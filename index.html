@@ -320,11 +320,18 @@
       const main = document.getElementById("appMain");
       document.getElementById("stickyQuizBar").classList.add("hidden");
       main.innerHTML = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center max-w-lg mx-auto mt-8">
-          <div class="inline-block w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4"></div>
-          <h3 class="font-bold text-lg text-slate-800">AI Sedang Menyusun Soal Baru...</h3>
-          <p class="text-sm text-slate-500 mt-1">Meracik soal variatif dan ilustrasi sesuai kisi-kisi ${currentQuiz.mapel}.</p>
+        <div class="bg-white rounded-2xl border border-slate-200 p-8 sm:p-10 max-w-lg mx-auto mt-8 shadow-sm">
+          <h3 class="font-extrabold text-lg text-slate-800 text-center">AI Sedang Meracik Paket Soal Baru</h3>
+          <p class="text-xs text-slate-500 text-center mt-1 mb-4">Menyesuaikan materi ${currentQuiz.mapel} (${currentQuiz.kelas || ''})</p>
+          <div id="studentGenProgress"></div>
         </div>`;
+
+      const progress = startProgressSimulation(document.getElementById("studentGenProgress"), [
+        "Membaca indikator kisi-kisi...",
+        "Menyusun variasi soal & pengecoh jawaban...",
+        "Membuat ilustrasi gambar pendukung...",
+        "Menyiapkan lembar kerja siswa..."
+      ]);
 
       try {
         const res = await fetch("/api/ai", {
@@ -334,20 +341,17 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Gagal generate soal");
+
+        progress.finish();
+        await new Promise(r => setTimeout(r, 300));
         currentQuestions = data.soal || [];
         userAnswers = {};
         renderQuizQuestions();
       } catch (err) {
+        progress.stop();
         main.innerHTML = `<div class="bg-red-50 text-red-700 p-6 rounded-2xl max-w-lg mx-auto">Terjadi kesalahan: ${err.message}</div>`;
       }
     }
-
-    window.resetAndRegenerate = async () => {
-      if (confirm("Buat variasi soal baru dari kisi-kisi? Jawabanmu saat ini akan di-reset.")) {
-        await generateDynamicQuestions();
-      }
-    };
-
     function renderQuizQuestions() {
       const main = document.getElementById("appMain");
       const letters = ["A", "B", "C", "D", "E"];
@@ -719,16 +723,66 @@
       `;
     }
 
+    function startProgressSimulation(targetEl, stages) {
+      let pct = 5;
+      let stageIdx = 0;
+      targetEl.innerHTML = `
+        <div class="bg-blue-50/70 border border-blue-200 rounded-2xl p-4 mt-4">
+          <div class="flex justify-between items-center text-xs font-bold text-blue-900 mb-1.5">
+            <span id="progStageText">${stages[0]}</span>
+            <span id="progPctText">5%</span>
+          </div>
+          <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+            <div id="progBarFill" class="brand-gradient h-2.5 rounded-full transition-all duration-300" style="width: 5%"></div>
+          </div>
+        </div>
+      `;
+
+      const timer = setInterval(() => {
+        if (pct < 92) {
+          const step = pct < 40 ? 6 : pct < 75 ? 3 : 1;
+          pct = Math.min(92, pct + step);
+          stageIdx = Math.min(stages.length - 1, Math.floor((pct / 95) * stages.length));
+          const fill = document.getElementById("progBarFill");
+          const pctTxt = document.getElementById("progPctText");
+          const stgTxt = document.getElementById("progStageText");
+          if (fill) fill.style.width = pct + "%";
+          if (pctTxt) pctTxt.textContent = pct + "%";
+          if (stgTxt) stgTxt.textContent = stages[stageIdx];
+        }
+      }, 450);
+
+      return {
+        finish: () => {
+          clearInterval(timer);
+          const fill = document.getElementById("progBarFill");
+          const pctTxt = document.getElementById("progPctText");
+          const stgTxt = document.getElementById("progStageText");
+          if (fill) fill.style.width = "100%";
+          if (pctTxt) pctTxt.textContent = "100%";
+          if (stgTxt) stgTxt.textContent = "✓ Selesai memproses!";
+        },
+        stop: () => clearInterval(timer)
+      };
+    }
+
     window.processUploadWithAI = async () => {
       const cat = document.getElementById("uploadCategory").value;
       const fileInput = document.getElementById("uploadFile");
       const rawText = document.getElementById("uploadRawText").value.trim();
       const btn = document.getElementById("btnProcessUpload");
+      const previewArea = document.getElementById("previewEditorArea");
 
       if (!fileInput.files.length && !rawText) return alert("Pilih file .docx/.pdf atau tempel teks terlebih dahulu.");
 
       btn.disabled = true;
-      btn.textContent = "Sedang menganalisa dokumen dengan AI...";
+      btn.classList.add("opacity-60", "cursor-not-allowed");
+
+      const stages = cat === "kisi_kisi"
+        ? ["Membaca struktur dokumen kisi-kisi...", "Mendeteksi mapel, kelas & indikator...", "Mengklasifikasi level kognitif & tipe soal...", "Menyiapkan editor pratinjau..."]
+        : ["Mengekstrak teks & penanda warna merah...", "Mencocokkan tabel kunci jawaban...", "Memisahkan tipe PG, Kompleks, B/S & Menjodohkan...", "Menyusun lembar pratinjau..."] ;
+
+      const progress = startProgressSimulation(previewArea, stages);
 
       try {
         let payload = { action: "parse_upload", uploadCategory: cat, rawText };
@@ -747,13 +801,16 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Gagal memproses file");
 
+        progress.finish();
+        await new Promise(r => setTimeout(r, 350));
         draftParsedData = { ...data, tipe: cat };
         renderDraftPreviewEditor();
       } catch (err) {
-        alert("Gagal analisa AI: " + err.message);
+        progress.stop();
+        previewArea.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">Gagal analisa AI: ${err.message}</div>`;
       } finally {
         btn.disabled = false;
-        btn.textContent = "Analisa & Pratinjau dengan AI →";
+        btn.classList.remove("opacity-60", "cursor-not-allowed");
       }
     };
 
