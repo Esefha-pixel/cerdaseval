@@ -135,7 +135,13 @@
 
       onAuthStateChanged(auth, async (user) => {
         if (user && user.email === SUPER_ADMIN_EMAIL) {
-          currentUser = { role: "super", username: "esefha", name: user.displayName || "Super Admin", email: user.email };
+          currentUser = {
+            role: "super",
+            username: "esefha",
+            name: user.displayName || "Super Admin",
+            email: user.email,
+            sekolah: "CerdasEval Pusat"
+          };
         }
         renderHeader();
         await routeInitialView();
@@ -251,7 +257,10 @@
             <span class="text-xs text-slate-500 font-medium">${assessment.kelas || ''}</span>
           </div>
           <h1 class="text-2xl font-extrabold text-slate-800 mb-1">${assessment.mapel}</h1>
-          <p class="text-sm text-slate-500 mb-6">${assessment.semester || ''} • Pengajar: ${assessment.owner_name || assessment.owner_username}</p>
+          <p class="text-sm text-slate-500 mb-6">
+            ${assessment.semester ? assessment.semester + ' • ' : ''}Pengajar: <strong>${assessment.owner_name || assessment.owner_username}</strong>
+            ${assessment.owner_sekolah ? `<br><span class="text-xs text-slate-400">🏫 ${assessment.owner_sekolah}</span>` : ''}
+          </p>
 
           <div class="space-y-4">
             <div>
@@ -577,6 +586,7 @@
           kelas_soal: currentQuiz.kelas || "",
           tipe: currentQuiz.tipe,
           owner_username: currentQuiz.owner_username || "esefha",
+          owner_sekolah: currentQuiz.owner_sekolah || "",
           nama_siswa: studentInfo.nama,
           kelas_siswa: studentInfo.kelas,
           skor: finalScore,
@@ -643,7 +653,13 @@
           await signOut(auth);
           return alert("Akses ditolak! Email ini bukan Super Admin terdaftar.");
         }
-        currentUser = { role: "super", username: "esefha", name: result.user.displayName || "Super Admin", email: result.user.email };
+        currentUser = {
+          role: "super",
+          username: "esefha",
+          name: result.user.displayName || "Super Admin",
+          email: result.user.email,
+          sekolah: "CerdasEval Pusat"
+        };
         closeLoginModal();
         renderHeader();
         openAdminDashboard();
@@ -671,7 +687,13 @@
         }
       }
 
-      currentUser = { id: docSnap.id, role: "sub", username: data.username, name: data.nama_guru };
+      currentUser = {
+        id: docSnap.id,
+        role: "sub",
+        username: data.username,
+        name: data.nama_guru,
+        sekolah: data.asal_sekolah || ""
+      };
       sessionStorage.setItem("cerdaseval_sub", JSON.stringify(currentUser));
       closeLoginModal();
       renderHeader();
@@ -696,7 +718,10 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-800">Panel Pengelola CerdasEval</h1>
-            <p class="text-xs text-slate-500">Login sebagai <strong>${currentUser.name}</strong> (${currentUser.role === 'super' ? 'Akses Penuh' : 'Sub-Admin'})</p>
+            <p class="text-xs text-slate-500">
+              Login sebagai <strong>${currentUser.name}</strong> (${currentUser.role === 'super' ? 'Super Admin' : 'Sub-Admin'})
+              ${currentUser.sekolah ? ` • 🏫 <strong>${currentUser.sekolah}</strong>` : ''}
+            </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${currentUser.role === 'sub' ? `
@@ -781,14 +806,14 @@
           ${list.map((item, idx) => `
             <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div class="flex items-center gap-2 mb-1">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
                   <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${item.aktif ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">
                     ${item.aktif ? '● Aktif' : '○ Nonaktif'}
                   </span>
                   <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                     ${item.tipe === 'kisi_kisi' ? 'Kisi-Kisi AI' : 'Soal Tetap'}
                   </span>
-                  ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-400">Oleh: ${item.owner_username}</span>` : ''}
+                  ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-500">Oleh: <strong>${item.owner_name || item.owner_username}</strong>${item.owner_sekolah ? ' (' + item.owner_sekolah + ')' : ''}</span>` : ''}
                 </div>
                 <h4 class="font-bold text-slate-800">${item.mapel} <span class="font-normal text-xs text-slate-500">(${item.kelas || '-'})</span></h4>
                 <p class="text-xs text-slate-500">${(item.items || []).length} butir • ${item.pin_akses ? 'PIN: ' + item.pin_akses : 'Tanpa PIN'}</p>
@@ -846,6 +871,7 @@
         <h3 class="font-extrabold text-base text-slate-800">${item.mapel} <span class="font-normal text-slate-500">(${item.kelas || '-'})</span></h3>
         <p class="text-xs text-slate-500">
           ${item.tipe === 'kisi_kisi' ? 'Daftar Indikator Kisi-Kisi' : 'Naskah Soal & Kunci Jawaban'} • Total: <strong>${items.length} Butir</strong>
+          ${item.owner_sekolah ? ` • 🏫 ${item.owner_sekolah}` : ''}
           ${item.pin_akses ? ` • PIN: <strong>${item.pin_akses}</strong>` : ''}
         </p>
       `;
@@ -954,7 +980,11 @@
 
         progress.finish();
         await new Promise(r => setTimeout(r, 300));
-        window._draftGeneratedKisi = { ...data, sourceMapel: item.mapel };
+        window._draftGeneratedKisi = {
+          ...data,
+          sourceMapel: item.mapel,
+          asal_sekolah: item.owner_sekolah || currentUser.sekolah || ""
+        };
         renderGeneratedKisiPreview();
       } catch (err) {
         progress.stop();
@@ -985,16 +1015,20 @@
 
       const rows = data.rows || [];
       document.getElementById("generatedKisiBody").innerHTML = `
-        <div class="grid sm:grid-cols-2 gap-3 mb-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <div class="grid sm:grid-cols-3 gap-3 mb-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
           <div>
             <label class="block text-[11px] font-bold text-slate-600 mb-1">Judul Dokumen</label>
             <input value="${(data.judul_header || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.judul_header = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white font-bold" />
           </div>
           <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Asal Sekolah</label>
+            <input value="${(data.asal_sekolah || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.asal_sekolah = this.value" placeholder="Nama Sekolah" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white font-bold" />
+          </div>
+          <div>
             <label class="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
             <input value="${(data.mapel || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.mapel = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white font-bold" />
           </div>
-          <div class="sm:col-span-2">
+          <div class="sm:col-span-3">
             <label class="block text-[11px] font-bold text-slate-600 mb-1">Capaian Pembelajaran (Kolom Kiri)</label>
             <textarea rows="3" oninput="window._draftGeneratedKisi.capaian_pembelajaran = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white">${data.capaian_pembelajaran || ''}</textarea>
           </div>
@@ -1051,7 +1085,6 @@
       const rows = data.rows;
       const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-      // Hitung rowspan untuk Materi yang berurutan sama
       const materiSpans = new Array(rows.length).fill(1);
       for (let i = 0; i < rows.length; i++) {
         if (materiSpans[i] === 0) continue;
@@ -1104,6 +1137,11 @@
             <tr>
               <td colspan="6" style="font-weight:bold; font-size:12pt; text-align:center; padding:6px;">${esc(data.judul_header)}</td>
             </tr>
+            ${data.asal_sekolah ? `
+              <tr>
+                <td colspan="6" style="font-weight:bold; font-size:11pt; text-align:center; padding:2px;">${esc(data.asal_sekolah).toUpperCase()}</td>
+              </tr>
+            ` : ''}
             <tr><td colspan="6"></td></tr>
             <tr>
               <td style="font-weight:bold;">Mata Pelajaran</td>
@@ -1336,6 +1374,7 @@
         aktif: true,
         owner_username: currentUser.username,
         owner_name: currentUser.name,
+        owner_sekolah: currentUser.sekolah || "",
         created_at: new Date().toISOString()
       });
       draftParsedData = null;
@@ -1539,17 +1578,21 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
           <h2 id="subFormTitle" class="font-bold text-base text-slate-800 mb-3">+ Tambah Akun Sub-Admin</h2>
           <input type="hidden" id="editSubId" value="" />
-          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Pengajar / Admin</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Pengajar / Admin *</label>
               <input id="newSubName" placeholder="Contoh: Umi Anisah" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">Username</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Asal Sekolah *</label>
+              <input id="newSubSchool" placeholder="Contoh: SMK Negeri 1 Salatiga" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Username *</label>
               <input id="newSubUser" placeholder="huruf kecil tanpa spasi" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Angka (4–6 digit)</label>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Angka (4–6 digit) *</label>
               <input id="newSubPin" type="text" inputmode="numeric" placeholder="Contoh: 123456" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
@@ -1578,7 +1621,10 @@
               return `
                 <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-100 hover:bg-slate-50/70">
                   <div>
-                    <p class="font-bold text-sm text-slate-800">${u.nama_guru} <span class="text-xs font-normal text-slate-500">(@${u.username})</span></p>
+                    <p class="font-bold text-sm text-slate-800">
+                      ${u.nama_guru} <span class="text-xs font-normal text-slate-500">(@${u.username})</span>
+                      ${u.asal_sekolah ? `<span class="ml-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">🏫 ${u.asal_sekolah}</span>` : ''}
+                    </p>
                     <p class="text-xs text-slate-500 mt-0.5">
                       PIN: <strong>${u.pin}</strong> • Masa Aktif: ${masaAktifLabel} • Status: 
                       <span class="font-bold ${u.aktif && !isExpired ? 'text-emerald-700' : 'text-red-600'}">${u.aktif && !isExpired ? 'Aktif' : 'Nonaktif'}</span>
@@ -1608,6 +1654,7 @@
       document.getElementById("subFormTitle").textContent = `✏️ Edit Akun Sub-Admin: ${u.nama_guru}`;
       document.getElementById("editSubId").value = u.id;
       document.getElementById("newSubName").value = u.nama_guru;
+      document.getElementById("newSubSchool").value = u.asal_sekolah || "";
       document.getElementById("newSubUser").value = u.username;
       document.getElementById("newSubPin").value = u.pin;
       document.getElementById("newSubDurationType").value = u.valid_until ? "limited" : "forever";
@@ -1622,6 +1669,7 @@
       document.getElementById("subFormTitle").textContent = "+ Tambah Akun Sub-Admin";
       document.getElementById("editSubId").value = "";
       document.getElementById("newSubName").value = "";
+      document.getElementById("newSubSchool").value = "";
       document.getElementById("newSubUser").value = "";
       document.getElementById("newSubPin").value = "";
       document.getElementById("newSubDurationType").value = "forever";
@@ -1634,20 +1682,22 @@
     window.saveSubAdminUser = async () => {
       const editId = document.getElementById("editSubId").value;
       const nama_guru = document.getElementById("newSubName").value.trim();
+      const asal_sekolah = document.getElementById("newSubSchool").value.trim();
       const username = document.getElementById("newSubUser").value.trim().toLowerCase();
       const pin = document.getElementById("newSubPin").value.trim();
       const durType = document.getElementById("newSubDurationType").value;
       const valid_until = durType === "limited" ? document.getElementById("newSubValidUntil").value : "";
 
-      if (!nama_guru || !username || !pin) return alert("Lengkapi Nama, Username, dan PIN Sub-Admin.");
+      if (!nama_guru || !asal_sekolah || !username || !pin) return alert("Lengkapi Nama, Asal Sekolah, Username, dan PIN Sub-Admin.");
       if (durType === "limited" && !valid_until) return alert("Pilih tanggal batas masa aktif akun.");
 
       if (editId) {
-        await updateDoc(doc(db, "sub_admins", editId), { nama_guru, username, pin, valid_until });
+        await updateDoc(doc(db, "sub_admins", editId), { nama_guru, asal_sekolah, username, pin, valid_until });
         alert("Data Sub-Admin berhasil diperbarui!");
       } else {
         await addDoc(collection(db, "sub_admins"), {
           nama_guru,
+          asal_sekolah,
           username,
           pin,
           valid_until,
