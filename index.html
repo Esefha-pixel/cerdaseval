@@ -476,9 +476,13 @@
       document.getElementById("answeredCount").textContent = count;
     }
 
-    window.submitQuiz = async () => {
+   window.submitQuiz = async () => {
       const unanswered = currentQuestions.length - Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
-      if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengoreksi sekarang?`)) return;
+      if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengakhiri pengerjaan sekarang?`)) return;
+
+      const btnSubmit = document.getElementById("btnSubmitQuiz");
+      btnSubmit.disabled = true;
+      btnSubmit.textContent = "Menyimpan jawaban...";
 
       let totalPoint = 0;
       const maxPerQuestion = 100 / currentQuestions.length;
@@ -520,57 +524,64 @@
           kunci: JSON.stringify(q.kunci),
           benar: isCorrect
         });
-
-        // Tampilkan feedback visual per kartu jika diizinkan
-        const card = document.getElementById(`qcard_${idx}`);
-        const fb = document.getElementById(`feedback_${idx}`);
-        if (currentQuiz.tipe === "kisi_kisi" || currentQuiz.show_review !== false) {
-          card.classList.add(isCorrect ? "border-emerald-400" : "border-red-300");
-          fb.classList.remove("hidden");
-          fb.innerHTML = `
-            <span class="font-bold ${isCorrect ? 'text-emerald-700' : 'text-red-600'}">${isCorrect ? '✓ Jawaban Benar' : '✗ Kurang Tepat'}</span>
-            ${q.pembahasan ? `<p class="text-slate-600 mt-1">${q.pembahasan}</p>` : ''}
-          `;
-        }
       });
 
       const finalScore = Math.round(totalPoint * 10) / 10;
 
-      // Simpan ke Firestore
-      await addDoc(collection(db, "submissions"), {
-        assessment_id: currentQuiz.id,
-        mapel: currentQuiz.mapel,
-        kelas_soal: currentQuiz.kelas || "",
-        tipe: currentQuiz.tipe,
-        owner_username: currentQuiz.owner_username || "esefha",
-        nama_siswa: studentInfo.nama,
-        kelas_siswa: studentInfo.kelas,
-        skor: finalScore,
-        detail: detailJawaban,
-        submitted_at: new Date().toISOString()
-      });
+      try {
+        await addDoc(collection(db, "submissions"), {
+          assessment_id: currentQuiz.id,
+          mapel: currentQuiz.mapel,
+          kelas_soal: currentQuiz.kelas || "",
+          tipe: currentQuiz.tipe,
+          owner_username: currentQuiz.owner_username || "esefha",
+          nama_siswa: studentInfo.nama,
+          kelas_siswa: studentInfo.kelas,
+          skor: finalScore,
+          detail: detailJawaban,
+          submitted_at: new Date().toISOString()
+        });
 
-      if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
-        localStorage.setItem(`done_${currentQuiz.id}_${studentInfo.nama.toLowerCase()}_${studentInfo.kelas.toLowerCase()}`, "1");
+        if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
+          localStorage.setItem(`done_${currentQuiz.id}_${studentInfo.nama.toLowerCase()}_${studentInfo.kelas.toLowerCase()}`, "1");
+        }
+
+        // Kosongkan memori soal & sembunyikan bilah bawah
+        currentQuestions = [];
+        userAnswers = {};
+        document.getElementById("stickyQuizBar").classList.add("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+
+        // Ganti seluruh lembar soal dengan layar terima kasih & optimisme singkat (tanpa skor)
+        document.getElementById("appMain").innerHTML = `
+          <div class="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center shadow-sm mt-8">
+            <div class="w-16 h-16 rounded-2xl btn-eval text-white flex items-center justify-center text-3xl mx-auto mb-5 shadow-md">
+              ✓
+            </div>
+            <h1 class="text-2xl font-extrabold text-slate-800 mb-2">Terima Kasih, ${studentInfo.nama}!</h1>
+            <p class="text-xs font-semibold text-blue-700 bg-blue-50 inline-block px-3 py-1 rounded-full mb-4">
+              ${currentQuiz.mapel} • Kelas ${studentInfo.kelas}
+            </p>
+            <p class="text-sm text-slate-600 leading-relaxed mb-6">
+              Jawabanmu telah berhasil tersimpan dengan aman ke sistem. Usaha dan kejujuranmu hari ini adalah langkah hebat menuju masa depan yang gemilang—tetap semangat terus belajar!
+            </p>
+            <div class="border-t border-slate-100 pt-5 flex flex-col sm:flex-row gap-2.5 justify-center">
+              ${currentQuiz.tipe === "kisi_kisi" ? `
+                <button onclick="generateDynamicQuestions()" class="btn-primary text-white text-xs font-bold px-5 py-3 rounded-xl shadow-sm">
+                  ↻ Latihan Lagi dengan Soal Baru
+                </button>
+              ` : ''}
+              <button onclick="goHome()" class="px-5 py-3 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold">
+                Kembali ke Halaman Awal
+              </button>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = "✓ Koreksi & Selesai";
+        alert("Gagal menyimpan jawaban: " + err.message);
       }
-
-      document.getElementById("btnSubmitQuiz").classList.add("hidden");
-      window.scrollTo({ top: 0, behavior: "smooth" });
-
-      const banner = document.createElement("div");
-      banner.className = "brand-gradient text-white rounded-2xl p-6 mb-6 shadow-lg flex flex-wrap items-center justify-between gap-4";
-      banner.innerHTML = `
-        <div>
-          <p class="text-xs uppercase tracking-wider opacity-85 font-semibold">Hasil Evaluasi Selesai</p>
-          <h2 class="text-2xl font-extrabold mt-0.5">${studentInfo.nama} (${studentInfo.kelas})</h2>
-          <p class="text-xs opacity-90 mt-1">${currentQuiz.mapel} • Jawaban berhasil direkam ke sistem.</p>
-        </div>
-        <div class="bg-white/20 backdrop-blur px-6 py-3 rounded-xl text-center">
-          <span class="block text-xs uppercase font-bold">Nilai Akhir</span>
-          <span class="text-4xl font-extrabold">${finalScore}</span>
-        </div>
-      `;
-      document.getElementById("appMain").prepend(banner);
     };
 
     // ==================== AUTH ADMIN ====================
