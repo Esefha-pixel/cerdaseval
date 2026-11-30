@@ -102,7 +102,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBIZRsCQUBBiCQrySgN6zk2rJWdj5b_sqA",
@@ -120,8 +120,7 @@
     const db = getFirestore(app);
 
     // GLOBAL STATE
-    let currentUser = null; // { role: 'super'|'sub', username, name, email }
-    let activeAssessments = [];
+    let currentUser = null;
     let currentQuiz = null;
     let currentQuestions = [];
     let studentInfo = { nama: "", kelas: "" };
@@ -163,73 +162,72 @@
       const directId = params.get("id");
       if (directId) {
         const snap = await getDoc(doc(db, "assessments", directId));
-        if (snap.exists()) {
-          renderStudentEntryForm({ id: snap.id, ...snap.data() }, true);
+        if (snap.exists() && snap.data().aktif) {
+          renderStudentEntryForm({ id: snap.id, ...snap.data() });
           return;
         }
-      }
-      await renderStudentHome();
-    }
-
-    // ==================== STUDENT VIEWS ====================
-    window.goHome = async () => {
-      document.getElementById("stickyQuizBar").classList.add("hidden");
-      window.history.replaceState({}, "", window.location.pathname);
-      await renderStudentHome();
-    };
-
-    async function renderStudentHome() {
-      document.getElementById("stickyQuizBar").classList.add("hidden");
-      const main = document.getElementById("appMain");
-      main.innerHTML = `<div class="text-center py-16 text-slate-500">Memuat daftar mata pelajaran...</div>`;
-
-      const q = query(collection(db, "assessments"), where("aktif", "==", true));
-      const snap = await getDocs(q);
-      activeAssessments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-
-      if (activeAssessments.length === 0) {
-        main.innerHTML = `
-          <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center max-w-lg mx-auto mt-8">
-            <div class="text-4xl mb-3">📚</div>
-            <h2 class="font-bold text-lg text-slate-800 mb-1">Belum Ada Paket Soal Aktif</h2>
-            <p class="text-sm text-slate-500">Silakan hubungi pengajar atau admin untuk mengaktifkan jadwal latihan/ujian.</p>
+        document.getElementById("appMain").innerHTML = `
+          <div class="max-w-md mx-auto mt-10 bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm">
+            <div class="text-3xl mb-3">🔒</div>
+            <h2 class="font-bold text-lg text-slate-800 mb-1">Paket Soal Tidak Tersedia</h2>
+            <p class="text-xs text-slate-500 mb-5">Tautan soal sudah dinonaktifkan oleh pengajar atau tidak ditemukan.</p>
+            <button onclick="goHome()" class="btn-primary text-white text-xs font-bold px-5 py-2.5 rounded-xl">Ke Halaman Utama</button>
           </div>`;
         return;
       }
+      renderStudentHome();
+    }
 
-      if (activeAssessments.length === 1) {
-        renderStudentEntryForm(activeAssessments[0], false);
-        return;
-      }
+    // ==================== LANDING PAGE & STUDENT VIEWS ====================
+    window.goHome = () => {
+      document.getElementById("stickyQuizBar").classList.add("hidden");
+      window.history.replaceState({}, "", window.location.pathname);
+      renderStudentHome();
+    };
+
+    function renderStudentHome() {
+      document.getElementById("stickyQuizBar").classList.add("hidden");
+      const main = document.getElementById("appMain");
 
       main.innerHTML = `
-        <div class="mb-6">
-          <h1 class="text-2xl font-extrabold text-slate-800">Pilih Mata Pelajaran</h1>
-          <p class="text-sm text-slate-500">Pilih paket latihan atau evaluasi yang tersedia di bawah ini.</p>
-        </div>
-        <div class="grid sm:grid-cols-2 gap-4">
-          ${activeAssessments.map(item => `
-            <div onclick="selectAssessment('${item.id}')" class="bg-white rounded-2xl border border-slate-200 hover:border-blue-500 p-5 cursor-pointer transition shadow-sm hover:shadow-md">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold px-2.5 py-1 rounded-full ${item.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
-                  ${item.tipe === 'kisi_kisi' ? '✨ Latihan Adaptif AI' : '📝 Ujian Evaluasi'}
-                </span>
-                <span class="text-xs text-slate-400">${item.kelas || ''}</span>
-              </div>
-              <h3 class="font-bold text-lg text-slate-800 mb-1">${item.mapel}</h3>
-              <p class="text-xs text-slate-500">${item.semester || 'Evaluasi Pembelajaran'} • Oleh ${item.owner_name || item.owner_username}</p>
+        <div class="max-w-2xl mx-auto mt-8 sm:mt-12 bg-white rounded-3xl border border-slate-200 p-8 sm:p-12 text-center shadow-sm">
+          <img src="logo.png" alt="Logo CerdasEval" class="h-20 sm:h-24 mx-auto mb-6 object-contain" onerror="this.style.display='none'" />
+          
+          <span class="inline-block text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full bg-blue-50 text-blue-700 mb-3">
+            Platform Evaluasi & Latihan Cerdas
+          </span>
+          
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 mb-4 leading-tight">
+            Evaluasi Pembelajaran Lebih Cepat, Adaptif, dan Terukur
+          </h1>
+          
+          <p class="text-sm sm:text-base text-slate-600 leading-relaxed mb-8">
+            <strong>CerdasEval</strong> adalah aplikasi evaluasi dan latihan belajar berbasis kecerdasan buatan (AI) yang dirancang untuk membantu pendidik menyusun asesmen interaktif secara otomatis serta memudahkan peserta didik berlatih maupun mengikuti ujian secara terstruktur.
+          </p>
+
+          <div class="grid sm:grid-cols-3 gap-3 text-left text-xs mb-8">
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-blue-900 mb-1">✨ Latihan Adaptif AI</div>
+              <p class="text-slate-500 leading-relaxed">Menyusun variasi soal baru secara dinamis sesuai kisi-kisi pembelajaran.</p>
             </div>
-          `).join("")}
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-emerald-700 mb-1">✓ Koreksi Otomatis</div>
+              <p class="text-slate-500 leading-relaxed">Mendukung beragam tipe soal mulai dari pilihan ganda hingga menjodohkan.</p>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+              <div class="font-bold text-slate-800 mb-1">🔒 Akses Terkendali</div>
+              <p class="text-slate-500 leading-relaxed">Setiap paket ujian hanya dapat diakses melalui tautan resmi yang dibagikan pengajar.</p>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-blue-50/60 border border-blue-100 text-xs text-blue-900">
+            <strong>Untuk Peserta Didik:</strong> Silakan buka tautan (link) khusus ujian atau latihan yang telah dibagikan oleh pengajar kamu untuk mulai mengerjakan.
+          </div>
         </div>
       `;
     }
 
-    window.selectAssessment = (id) => {
-      const found = activeAssessments.find(a => a.id === id);
-      if (found) renderStudentEntryForm(found, false);
-    };
-
-    function renderStudentEntryForm(assessment, isDirect) {
+    function renderStudentEntryForm(assessment) {
       currentQuiz = assessment;
       const main = document.getElementById("appMain");
       const now = new Date();
@@ -246,7 +244,6 @@
 
       main.innerHTML = `
         <div class="max-w-lg mx-auto bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm mt-4">
-          ${!isDirect && activeAssessments.length > 1 ? `<button onclick="goHome()" class="text-xs text-blue-700 font-semibold mb-4 inline-block">&larr; Ganti Mata Pelajaran</button>` : ''}
           <div class="flex items-center gap-2 mb-2">
             <span class="text-xs font-bold px-2.5 py-1 rounded-full ${assessment.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">
               ${assessment.tipe === 'kisi_kisi' ? 'Mode Latihan AI (Soal Dinamis)' : 'Mode Ujian Tetap'}
@@ -316,7 +313,7 @@
       }
     };
 
-    async function generateDynamicQuestions() {
+    window.generateDynamicQuestions = async () => {
       const main = document.getElementById("appMain");
       document.getElementById("stickyQuizBar").classList.add("hidden");
       main.innerHTML = `
@@ -351,7 +348,14 @@
         progress.stop();
         main.innerHTML = `<div class="bg-red-50 text-red-700 p-6 rounded-2xl max-w-lg mx-auto">Terjadi kesalahan: ${err.message}</div>`;
       }
-    }
+    };
+
+    window.resetAndRegenerate = async () => {
+      if (confirm("Buat variasi soal baru dari kisi-kisi? Jawabanmu saat ini akan di-reset.")) {
+        await generateDynamicQuestions();
+      }
+    };
+
     function renderQuizQuestions() {
       const main = document.getElementById("appMain");
       const letters = ["A", "B", "C", "D", "E"];
@@ -398,7 +402,10 @@
       } else {
         btnReset.classList.add("hidden");
       }
-      document.getElementById("btnSubmitQuiz").classList.remove("hidden");
+      const btnSubmit = document.getElementById("btnSubmitQuiz");
+      btnSubmit.disabled = false;
+      btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
+      btnSubmit.classList.remove("hidden");
     }
 
     function formatTipeLabel(tipe) {
@@ -476,7 +483,7 @@
       document.getElementById("answeredCount").textContent = count;
     }
 
-   window.submitQuiz = async () => {
+    window.submitQuiz = async () => {
       const unanswered = currentQuestions.length - Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
       if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengakhiri pengerjaan sekarang?`)) return;
 
@@ -560,13 +567,11 @@
           localStorage.setItem(`done_${currentQuiz.id}_${studentInfo.nama.toLowerCase()}_${studentInfo.kelas.toLowerCase()}`, "1");
         }
 
-        // Kosongkan memori soal & sembunyikan bilah bawah
         currentQuestions = [];
         userAnswers = {};
         document.getElementById("stickyQuizBar").classList.add("hidden");
         window.scrollTo({ top: 0, behavior: "smooth" });
 
-        // Ganti seluruh lembar soal dengan layar terima kasih & optimisme singkat (tanpa skor)
         document.getElementById("appMain").innerHTML = `
           <div class="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center shadow-sm mt-8">
             <div class="w-16 h-16 rounded-2xl btn-eval text-white flex items-center justify-center text-3xl mx-auto mb-5 shadow-md">
@@ -1102,7 +1107,6 @@
       const rows = window._cachedSubmissions || [];
       if (!rows.length) return alert("Belum ada data nilai untuk diunduh.");
 
-      // BOM UTF-8 agar Excel otomatis memisahkan kolom dengan rapi
       let csv = "\uFEFFWaktu;Nama Peserta;Kelas;Mata Pelajaran;Nilai Akhir;No Soal;Pertanyaan;Jawaban Peserta;Kunci Jawaban;Status;Pembahasan\n";
       rows.forEach(r => {
         const details = r.detail || [];
