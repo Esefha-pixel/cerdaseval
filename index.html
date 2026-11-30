@@ -315,7 +315,38 @@
 
     setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
 
-    // INIT
+    function isSubAdminSessionExpired(sessionObj) {
+      if (!sessionObj || sessionObj.role !== "sub") return false;
+      if (!sessionObj.expiresAt) return true;
+      return Date.now() >= Number(sessionObj.expiresAt);
+    }
+
+    function enforceSubAdminSessionTimeout() {
+      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
+        sessionStorage.removeItem("cerdaseval_sub");
+        currentUser = null;
+        renderHeader();
+        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
+        goHome();
+      }
+    }
+
+    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
+
+    function isSubAdminSessionExpired(sessionObj) {
+      if (!sessionObj || sessionObj.role !== "sub") return false;
+      if (!sessionObj.expiresAt) return true;
+      return Date.now() >= Number(sessionObj.expiresAt);
+    }
+    function enforceSubAdminSessionTimeout() {
+      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
+        sessionStorage.removeItem("cerdaseval_sub");
+        currentUser = null;
+        renderHeader();
+        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
+        goHome();
+      }
+    }
     window.addEventListener("DOMContentLoaded", async () => {
       updateOnlineStatus();
       const savedSub = sessionStorage.getItem("cerdaseval_sub");
