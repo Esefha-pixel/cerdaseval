@@ -123,7 +123,10 @@
     const SUPER_ADMIN_GATE_KEY = "esefha";
     const MAX_UPLOAD_SIZE_MB = 3;
     const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
-
+    const MAX_UPLOAD_SIZE_MB = 3;
+    const MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024;
+    const SUB_ADMIN_SESSION_HOURS = 9;
+    const SUB_ADMIN_SESSION_MS = SUB_ADMIN_SESSION_HOURS * 60 * 60 * 1000;
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
@@ -237,24 +240,105 @@
     }
 
     // INIT
+    function isSubAdminSessionExpired(sessionObj) {
+      if (!sessionObj || sessionObj.role !== "sub") return false;
+      if (!sessionObj.expiresAt) return true;
+      return Date.now() >= Number(sessionObj.expiresAt);
+    }
+
+    function enforceSubAdminSessionTimeout() {
+      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
+        sessionStorage.removeItem("cerdaseval_sub");
+        currentUser = null;
+        renderHeader();
+        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
+        goHome();
+      }
+    }
+
+    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
+
+    // INIT
+    function isSubAdminSessionExpired(sessionObj) {
+      if (!sessionObj || sessionObj.role !== "sub") return false;
+      if (!sessionObj.expiresAt) return true;
+      return Date.now() >= Number(sessionObj.expiresAt);
+    }
+
+    function enforceSubAdminSessionTimeout() {
+      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
+        sessionStorage.removeItem("cerdaseval_sub");
+        currentUser = null;
+        renderHeader();
+        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
+        goHome();
+      }
+    }
+
+    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
+
+    // INIT
+    function isSubAdminSessionExpired(sessionObj) {
+      if (!sessionObj || sessionObj.role !== "sub") return false;
+      if (!sessionObj.expiresAt) return true;
+      return Date.now() >= Number(sessionObj.expiresAt);
+    }
+
+    function enforceSubAdminSessionTimeout() {
+      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
+        sessionStorage.removeItem("cerdaseval_sub");
+        currentUser = null;
+        renderHeader();
+        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
+        goHome();
+      }
+    }
+
+    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
+
+    // INIT
+    function isSubAdminSessionExpired(sessionObj) {
+      if (!sessionObj || sessionObj.role !== "sub") return false;
+      if (!sessionObj.expiresAt) return true;
+      return Date.now() >= Number(sessionObj.expiresAt);
+    }
+
+    function enforceSubAdminSessionTimeout() {
+      if (currentUser && currentUser.role === "sub" && isSubAdminSessionExpired(currentUser)) {
+        sessionStorage.removeItem("cerdaseval_sub");
+        currentUser = null;
+        renderHeader();
+        alert("Sesi login Anda telah mencapai batas maksimal 9 jam dan otomatis keluar. Silakan login kembali.");
+        goHome();
+      }
+    }
+
+    setInterval(enforceSubAdminSessionTimeout, 60 * 1000);
+
+    // INIT
     window.addEventListener("DOMContentLoaded", async () => {
       updateOnlineStatus();
       const savedSub = sessionStorage.getItem("cerdaseval_sub");
       if (savedSub) {
-        currentUser = JSON.parse(savedSub);
-        if (currentUser.id) {
-          try {
-            const freshSnap = await getDoc(doc(db, "sub_admins", currentUser.id));
-            if (freshSnap.exists()) {
-              const freshData = freshSnap.data();
-              currentUser.name = freshData.nama_guru;
-              currentUser.sekolah = freshData.asal_sekolah || "";
-              sessionStorage.setItem("cerdaseval_sub", JSON.stringify(currentUser));
-            }
-          } catch (_) {}
+        const parsedSub = JSON.parse(savedSub);
+        if (isSubAdminSessionExpired(parsedSub)) {
+          sessionStorage.removeItem("cerdaseval_sub");
+          currentUser = null;
+        } else {
+          currentUser = parsedSub;
+          if (currentUser.id) {
+            try {
+              const freshSnap = await getDoc(doc(db, "sub_admins", currentUser.id));
+              if (freshSnap.exists()) {
+                const freshData = freshSnap.data();
+                currentUser.name = freshData.nama_guru;
+                currentUser.sekolah = freshData.asal_sekolah || "";
+                sessionStorage.setItem("cerdaseval_sub", JSON.stringify(currentUser));
+              }
+            } catch (_) {}
+          }
         }
       }
-
       onAuthStateChanged(auth, async (user) => {
         if (user && user.email === SUPER_ADMIN_EMAIL) {
           currentUser = {
