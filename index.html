@@ -1081,17 +1081,20 @@
 
         <div id="assessmentsListContainer" class="space-y-3"></div>
 
-        <!-- MODAL DOUBLE CHECK ISI PAKET SOAL / KISI-KISI -->
+       <!-- MODAL DOUBLE CHECK ISI PAKET SOAL / KISI-KISI + CETAK SOAL -->
         <div id="assessmentPreviewModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200">
-            <div class="p-5 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200">
+            <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div id="assessmentModalHeader"></div>
-              <button onclick="closeAssessmentPreviewModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <div id="assessmentModalPrintActions" class="flex flex-wrap items-center gap-2"></div>
+                <button onclick="closeAssessmentPreviewModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
+              </div>
             </div>
             <div id="assessmentModalBody" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
           </div>
         </div>
-
+        
         <!-- MODAL GENERATOR KISI-KISI DARI SOAL -->
         <div id="generatedKisiModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200">
@@ -1209,24 +1212,23 @@
         </p>
       `;
 
-      const formatKeyDisplay = (q) => {
-        if (q.tipe === "pg" && Array.isArray(q.opsi)) {
-          const kIdx = Number(q.kunci);
-          return q.opsi[kIdx] ? `${letters[kIdx] || kIdx + 1}. ${q.opsi[kIdx]}` : String(q.kunci);
-        }
-        if (q.tipe === "pg_kompleks" && Array.isArray(q.kunci) && Array.isArray(q.opsi)) {
-          return q.kunci.map(i => q.opsi[Number(i)] ? `${letters[Number(i)]}. ${q.opsi[Number(i)]}` : i).join("; ");
-        }
-        if (q.tipe === "menjodohkan" && Array.isArray(q.opsi)) {
-          const kStr = String(q.kunci || "").trim().toUpperCase();
-          const kIdx = letters.indexOf(kStr);
-          if (kIdx > -1 && q.opsi[kIdx]) {
-            const cleanOpt = String(q.opsi[kIdx]).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
-            return `${kStr}. ${cleanOpt}`;
-          }
-        }
-        return String(q.kunci ?? "-");
-      };
+      const printActionsEl = document.getElementById("assessmentModalPrintActions");
+      if (item.tipe === "kisi_kisi") {
+        printActionsEl.innerHTML = `
+          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+            🖨 Cetak Daftar Kisi-Kisi
+          </button>
+        `;
+      } else {
+        printActionsEl.innerHTML = `
+          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+            🖨 Cetak Soal (Tanpa Kunci)
+          </button>
+          <button onclick="printAssessmentSheet(${idx}, true)" class="btn-eval text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+            🖨 Cetak + Kunci & Pembahasan
+          </button>
+        `;
+      }
 
       document.getElementById("assessmentModalBody").innerHTML = items.map((q, i) => {
         if (item.tipe === "kisi_kisi") {
@@ -1261,7 +1263,7 @@
             ` : ''}
             <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
-                ✓ Kunci Jawaban: ${formatKeyDisplay(q)}
+                ✓ Kunci Jawaban: ${formatAssessmentKeyDisplay(q)}
               </span>
             </div>
             ${q.pembahasan ? `
@@ -1277,7 +1279,257 @@
     };
 
     window.closeAssessmentPreviewModal = () => document.getElementById("assessmentPreviewModal").classList.add("hidden");
+    // ==================== CETAK NASKAH SOAL (DENGAN / TANPA KUNCI & PEMBAHASAN) ====================
+    window.printAssessmentSheet = (idx, withAnswerKey = false) => {
+      const item = (window._cachedAssessments || [])[idx];
+      if (!item) return;
 
+      const items = item.items || [];
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+      const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const isKisi = item.tipe === "kisi_kisi";
+
+      const docTitle = isKisi
+        ? `Daftar Kisi-Kisi - ${item.mapel}`
+        : `${withAnswerKey ? 'Naskah Soal + Kunci & Pembahasan' : 'Lembar Soal'} - ${item.mapel}`;
+
+      const questionsHtml = items.map((q, i) => {
+        if (isKisi) {
+          return `
+            <div class="q-item">
+              <div class="q-row">
+                <div class="q-num">${i + 1}.</div>
+                <div class="q-body">
+                  <div class="q-badge">${esc(formatTipeLabel(q.tipe))}</div>
+                  <div class="q-text">${esc(q.indikator || '-')}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        const imgSrc = normalizeImageUrl(q.image_url);
+        let optionsHtml = "";
+
+        if ((q.tipe === "pg" || q.tipe === "pg_kompleks") && Array.isArray(q.opsi) && q.opsi.length > 0) {
+          optionsHtml = `
+            <div class="opt-grid">
+              ${q.opsi.map((opt, oIdx) => {
+                const cleanOpt = String(opt).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+                const marker = q.tipe === "pg_kompleks" ? "☐ " : "";
+                return `<div class="opt-item"><strong>${marker}${letters[oIdx] || oIdx + 1}.</strong> ${esc(cleanOpt)}</div>`;
+              }).join("")}
+            </div>
+          `;
+        } else if (q.tipe === "benar_salah") {
+          optionsHtml = `<div class="bs-row">( &nbsp;&nbsp;&nbsp; ) <strong>Benar</strong> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ( &nbsp;&nbsp;&nbsp; ) <strong>Salah</strong></div>`;
+        } else if (q.tipe === "menjodohkan" && Array.isArray(q.opsi) && q.opsi.length > 0) {
+          optionsHtml = `
+            <div class="match-box">
+              <div class="match-title">Pilihan Pasangan:</div>
+              <div class="opt-grid">
+                ${q.opsi.map((opt, oIdx) => {
+                  const cleanOpt = String(opt).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+                  return `<div class="opt-item"><strong>${letters[oIdx] || oIdx + 1}.</strong> ${esc(cleanOpt)}</div>`;
+                }).join("")}
+              </div>
+              <div class="ans-line">Jawaban: ......................</div>
+            </div>
+          `;
+        } else if (q.tipe === "isian") {
+          optionsHtml = `<div class="ans-line">Jawaban: ....................................................................................</div>`;
+        }
+
+        const keyBlockHtml = withAnswerKey ? `
+          <div class="key-box">
+            <div class="key-line"><strong>✓ Kunci Jawaban:</strong> ${esc(formatAssessmentKeyDisplay(q))}</div>
+            ${q.pembahasan ? `<div class="exp-line"><strong>Pembahasan:</strong> ${esc(q.pembahasan)}</div>` : ''}
+          </div>
+        ` : '';
+
+        return `
+          <div class="q-item">
+            <div class="q-row">
+              <div class="q-num">${i + 1}.</div>
+              <div class="q-body">
+                ${q.tipe && q.tipe !== "pg" ? `<div class="q-badge">${esc(formatTipeLabel(q.tipe))}</div>` : ''}
+                <div class="q-text">${esc(q.pertanyaan || '-')}</div>
+                ${imgSrc ? `<div class="q-media"><img src="${imgSrc}" alt="Gambar Soal ${i + 1}" /></div>` : ''}
+                ${q.svg ? `<div class="q-media">${q.svg}</div>` : ''}
+                ${optionsHtml}
+                ${keyBlockHtml}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const studentIdentityBox = (!isKisi && !withAnswerKey) ? `
+        <table class="student-box">
+          <tr>
+            <td style="width:55%">Nama Lengkap : ............................................................</td>
+            <td style="width:45%">Kelas : ........................................</td>
+          </tr>
+          <tr>
+            <td>No. Absen / Peserta : .................................................</td>
+            <td>Tanggal : .....................................</td>
+          </tr>
+        </table>
+      ` : '';
+
+      const win = window.open("", "_blank");
+      if (!win) return alert("Pop-up diblokir oleh browser. Izinkan pop-up untuk mencetak soal.");
+
+      win.document.write(`
+        <!DOCTYPE html>
+        <html lang="id">
+        <head>
+          <meta charset="UTF-8" />
+          <title>${esc(docTitle)}</title>
+          <style>
+            @page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+            body {
+              font-family: "Times New Roman", Georgia, serif;
+              font-size: 11.5pt;
+              line-height: 1.45;
+              color: #111827;
+              margin: 0;
+              padding: 0;
+            }
+            .print-toolbar {
+              background: #f1f5f9;
+              border-bottom: 1px solid #cbd5e1;
+              padding: 10px 16px;
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              font-family: system-ui, -apple-system, sans-serif;
+              font-size: 12px;
+            }
+            .print-btn {
+              background: #0d47a1;
+              color: #fff;
+              border: none;
+              padding: 8px 16px;
+              border-radius: 8px;
+              font-weight: 700;
+              cursor: pointer;
+            }
+            .sheet-wrap { padding: 12px 18px; }
+            .kop {
+              text-align: center;
+              border-bottom: 2.5px solid #000;
+              padding-bottom: 10px;
+              margin-bottom: 12px;
+            }
+            .kop-school { font-size: 13pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4px; }
+            .kop-title { font-size: 12.5pt; font-weight: bold; text-transform: uppercase; margin-top: 2px; }
+            .kop-sub { font-size: 10.5pt; margin-top: 3px; color: #374151; }
+            .meta-table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-bottom: 10px;
+              font-size: 11pt;
+            }
+            .meta-table td { padding: 2px 4px; vertical-align: top; }
+            .student-box {
+              width: 100%;
+              border: 1px solid #000;
+              border-collapse: collapse;
+              margin-bottom: 14px;
+              font-size: 10.5pt;
+            }
+            .student-box td { border: 1px solid #000; padding: 6px 8px; }
+            .q-item {
+              break-inside: avoid;
+              page-break-inside: avoid;
+              margin-bottom: 13px;
+            }
+            .q-row { display: flex; align-items: flex-start; gap: 8px; }
+            .q-num { font-weight: bold; min-width: 22px; }
+            .q-body { flex: 1; }
+            .q-badge {
+              display: inline-block;
+              font-family: system-ui, sans-serif;
+              font-size: 8.5pt;
+              font-weight: 700;
+              color: #334155;
+              background: #f1f5f9;
+              border: 1px solid #cbd5e1;
+              padding: 1px 6px;
+              border-radius: 4px;
+              margin-bottom: 3px;
+            }
+            .q-text { white-space: pre-line; }
+            .q-media { margin: 6px 0; }
+            .q-media img { max-height: 185px; max-width: 100%; border: 1px solid #e2e8f0; border-radius: 4px; }
+            .opt-grid {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 3px 16px;
+              margin-top: 5px;
+            }
+            .opt-item { padding: 1px 0; }
+            .bs-row { margin-top: 6px; font-size: 11pt; }
+            .match-box { margin-top: 5px; }
+            .match-title { font-size: 10pt; font-style: italic; color: #374151; }
+            .ans-line { margin-top: 7px; font-size: 10.5pt; color: #374151; }
+            .key-box {
+              margin-top: 7px;
+              padding: 6px 10px;
+              border-left: 3px solid #059669;
+              background: #ecfdf5;
+              font-size: 10.5pt;
+            }
+            .key-line { color: #065f46; }
+            .exp-line { margin-top: 3px; color: #1e3a8a; }
+            @media print {
+              .print-toolbar { display: none !important; }
+              .sheet-wrap { padding: 0; }
+            }
+          </style>
+        </head>
+        <body>
+          <div class="print-toolbar">
+            <span>Pratinjau Cetak: <strong>${esc(docTitle)}</strong> (${items.length} Butir)</span>
+            <button class="print-btn" onclick="window.print()">🖨 Cetak Sekarang / Simpan PDF</button>
+          </div>
+
+          <div class="sheet-wrap">
+            <div class="kop">
+              ${item.owner_sekolah ? `<div class="kop-school">${esc(item.owner_sekolah)}</div>` : ''}
+              <div class="kop-title">
+                ${isKisi ? 'DAFTAR INDIKATOR KISI-KISI EVALUASI' : (withAnswerKey ? 'NASKAH SOAL, KUNCI JAWABAN & PEMBAHASAN' : 'LEMBAR EVALUASI / UJIAN PESERTA DIDIK')}
+              </div>
+              ${item.semester ? `<div class="kop-sub">${esc(item.semester)}</div>` : ''}
+            </div>
+
+            <table class="meta-table">
+              <tr>
+                <td style="width:18%"><strong>Mata Pelajaran</strong></td>
+                <td style="width:37%">: ${esc(item.mapel || '-')}</td>
+                <td style="width:18%"><strong>Jumlah Butir</strong></td>
+                <td style="width:27%">: ${items.length} Soal</td>
+              </tr>
+              <tr>
+                <td><strong>Kelas / Jenjang</strong></td>
+                <td>: ${esc(item.kelas || '-')}</td>
+                <td><strong>Pengajar</strong></td>
+                <td>: ${esc(item.owner_name || item.owner_username || '-')}</td>
+              </tr>
+            </table>
+
+            ${studentIdentityBox}
+
+            <div>${questionsHtml}</div>
+          </div>
+        </body>
+        </html>
+      `);
+      win.document.close();
+      setTimeout(() => { win.focus(); win.print(); }, 450);
+    };
+    
     // ==================== GENERATE KISI-KISI DARI SOAL ====================
     window.generateKisiFromAssessment = async (idx) => {
       const item = (window._cachedAssessments || [])[idx];
