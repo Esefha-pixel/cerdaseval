@@ -1195,7 +1195,25 @@
       document.getElementById("filterAssessSort").value = "newest";
       applyAssessmentsFilter();
     };
-
+function formatAssessmentKeyDisplay(q) {
+      const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+      if (q.tipe === "pg" && Array.isArray(q.opsi)) {
+        const kIdx = Number(q.kunci);
+        return q.opsi[kIdx] ? `${letters[kIdx] || kIdx + 1}. ${q.opsi[kIdx]}` : String(q.kunci);
+      }
+      if (q.tipe === "pg_kompleks" && Array.isArray(q.kunci) && Array.isArray(q.opsi)) {
+        return q.kunci.map(i => q.opsi[Number(i)] ? `${letters[Number(i)]}. ${q.opsi[Number(i)]}` : i).join("; ");
+      }
+      if (q.tipe === "menjodohkan" && Array.isArray(q.opsi)) {
+        const kStr = String(q.kunci || "").trim().toUpperCase();
+        const kIdx = letters.indexOf(kStr);
+        if (kIdx > -1 && q.opsi[kIdx]) {
+          const cleanOpt = String(q.opsi[kIdx]).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
+          return `${kStr}. ${cleanOpt}`;
+        }
+      }
+      return String(q.kunci ?? "-");
+    }
     window.openAssessmentPreviewModal = (idx) => {
       const item = (window._cachedAssessments || [])[idx];
       if (!item) return;
