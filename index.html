@@ -795,6 +795,9 @@
               </div>
               <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
                 <button onclick="openAssessmentPreviewModal(${idx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
+                ${item.tipe === 'soal_tetap' ? `
+                  <button onclick="generateKisiFromAssessment(${idx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
+                ` : ''}
                 <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">🔗 Salin Link</button>
                 <button onclick="toggleAssessmentActive('${item.id}', ${!item.aktif})" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
                   ${item.aktif ? 'Sembunyikan' : 'Tayangkan'}
@@ -813,6 +816,20 @@
               <button onclick="closeAssessmentPreviewModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
             </div>
             <div id="assessmentModalBody" class="p-5 overflow-y-auto space-y-3 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- MODAL GENERATOR KISI-KISI DARI SOAL -->
+        <div id="generatedKisiModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200">
+            <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="font-extrabold text-base text-slate-800">📋 Generator Kisi-Kisi Otomatis AI</h3>
+                <p class="text-xs text-slate-500">Periksa atau sunting teks sebelum mengunduh ke format Excel (.xls)</p>
+              </div>
+              <div id="generatedKisiActions" class="flex items-center gap-2"></div>
+            </div>
+            <div id="generatedKisiBody" class="p-5 overflow-y-auto text-xs"></div>
           </div>
         </div>
       `;
@@ -899,6 +916,221 @@
     };
 
     window.closeAssessmentPreviewModal = () => document.getElementById("assessmentPreviewModal").classList.add("hidden");
+
+    // ==================== GENERATE KISI-KISI DARI SOAL ====================
+    window.generateKisiFromAssessment = async (idx) => {
+      const item = (window._cachedAssessments || [])[idx];
+      if (!item) return;
+
+      const modal = document.getElementById("generatedKisiModal");
+      const body = document.getElementById("generatedKisiBody");
+      const actions = document.getElementById("generatedKisiActions");
+
+      actions.innerHTML = `<button onclick="closeGeneratedKisiModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>`;
+      body.innerHTML = `<div id="kisiGenProgressArea" class="py-6"></div>`;
+      modal.classList.remove("hidden");
+
+      const progress = startProgressSimulation(document.getElementById("kisiGenProgressArea"), [
+        "Menganalisis seluruh butir soal...",
+        "Mengelompokkan materi pokok & capaian pembelajaran...",
+        "Merumuskan indikator soal & tingkat kesukaran...",
+        "Menyusun tabel kisi-kisi siap cetak..."
+      ]);
+
+      try {
+        const res = await fetch("/api/ai", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "generate_kisi_from_soal",
+            soalList: item.items || [],
+            mapel: item.mapel,
+            kelas: item.kelas,
+            semester: item.semester
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Gagal menyusun kisi-kisi");
+
+        progress.finish();
+        await new Promise(r => setTimeout(r, 300));
+        window._draftGeneratedKisi = { ...data, sourceMapel: item.mapel };
+        renderGeneratedKisiPreview();
+      } catch (err) {
+        progress.stop();
+        body.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold">Gagal menyusun kisi-kisi: ${err.message}</div>`;
+      }
+    };
+
+    window.closeGeneratedKisiModal = () => document.getElementById("generatedKisiModal").classList.add("hidden");
+
+    function getBentukStyle(bentuk) {
+      const b = String(bentuk || "").toUpperCase();
+      if (b === "PG") return { bg: "#B4C6E7", cls: "bg-[#B4C6E7] text-slate-900" };
+      if (b === "PGK") return { bg: "#FFFF00", cls: "bg-[#FFFF00] text-slate-900" };
+      if (b === "B/S") return { bg: "#FF0000", cls: "bg-[#FF0000] text-white" };
+      return { bg: "#FFFFFF", cls: "bg-white text-slate-900" };
+    }
+
+    function renderGeneratedKisiPreview() {
+      const data = window._draftGeneratedKisi;
+      if (!data) return;
+
+      document.getElementById("generatedKisiActions").innerHTML = `
+        <button onclick="downloadGeneratedKisiExcel()" class="btn-eval text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm">
+          ⬇ Download Excel (.xls)
+        </button>
+        <button onclick="closeGeneratedKisiModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
+      `;
+
+      const rows = data.rows || [];
+      document.getElementById("generatedKisiBody").innerHTML = `
+        <div class="grid sm:grid-cols-2 gap-3 mb-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Judul Dokumen</label>
+            <input value="${(data.judul_header || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.judul_header = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+            <input value="${(data.mapel || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.mapel = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white font-bold" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Capaian Pembelajaran (Kolom Kiri)</label>
+            <textarea rows="3" oninput="window._draftGeneratedKisi.capaian_pembelajaran = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white">${data.capaian_pembelajaran || ''}</textarea>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-300 rounded-xl">
+          <table class="w-full border-collapse text-xs">
+            <thead class="bg-slate-100 text-slate-800 font-bold text-center">
+              <tr>
+                <th class="border border-slate-300 p-2 w-40">Materi</th>
+                <th class="border border-slate-300 p-2">Indikator Soal</th>
+                <th class="border border-slate-300 p-2 w-28">Bentuk Soal</th>
+                <th class="border border-slate-300 p-2 w-28">Tingkat Kesukaran</th>
+                <th class="border border-slate-300 p-2 w-24">Nomor Soal</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => {
+                const st = getBentukStyle(r.bentuk_soal);
+                return `
+                  <tr>
+                    <td class="border border-slate-300 p-1.5">
+                      <input value="${(r.materi || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.rows[${i}].materi = this.value" class="w-full px-2 py-1 rounded border border-slate-200 text-xs" />
+                    </td>
+                    <td class="border border-slate-300 p-1.5">
+                      <input value="${(r.indikator || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.rows[${i}].indikator = this.value" class="w-full px-2 py-1 rounded border border-slate-200 text-xs" />
+                    </td>
+                    <td class="border border-slate-300 p-1.5 text-center font-bold ${st.cls}">
+                      <select onchange="window._draftGeneratedKisi.rows[${i}].bentuk_soal = this.value; renderGeneratedKisiPreview();" class="w-full bg-transparent text-center font-bold focus:outline-none">
+                        ${["PG", "PGK", "B/S", "Menjodohkan", "Isian"].map(opt => `<option value="${opt}" class="bg-white text-slate-900" ${String(r.bentuk_soal).toUpperCase() === opt.toUpperCase() ? 'selected' : ''}>${opt}</option>`).join("")}
+                      </select>
+                    </td>
+                    <td class="border border-slate-300 p-1.5 text-center">
+                      <select onchange="window._draftGeneratedKisi.rows[${i}].tingkat_kesukaran = this.value" class="w-full bg-white text-center border border-slate-200 rounded py-1">
+                        ${["Mudah", "Sedang", "Sulit"].map(lvl => `<option value="${lvl}" ${r.tingkat_kesukaran === lvl ? 'selected' : ''}>${lvl}</option>`).join("")}
+                      </select>
+                    </td>
+                    <td class="border border-slate-300 p-1.5 text-center">
+                      <input value="${(r.nomor_soal || '').replace(/"/g, '&quot;')}" oninput="window._draftGeneratedKisi.rows[${i}].nomor_soal = this.value" class="w-full px-1.5 py-1 rounded border border-slate-200 text-center text-xs font-semibold" />
+                    </td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.downloadGeneratedKisiExcel = () => {
+      const data = window._draftGeneratedKisi;
+      if (!data || !(data.rows || []).length) return;
+
+      const rows = data.rows;
+      const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+      // Hitung rowspan untuk Materi yang berurutan sama
+      const materiSpans = new Array(rows.length).fill(1);
+      for (let i = 0; i < rows.length; i++) {
+        if (materiSpans[i] === 0) continue;
+        let span = 1;
+        while (i + span < rows.length && String(rows[i + span].materi || "").trim().toLowerCase() === String(rows[i].materi || "").trim().toLowerCase()) {
+          materiSpans[i + span] = 0;
+          span++;
+        }
+        materiSpans[i] = span;
+      }
+
+      const legendMap = {
+        0: "Macam- macam Bentuk Soal",
+        1: "PG : Pilihan Ganda",
+        2: "PGK : Pilihan Ganda Komplek (Jawaban lebih dari 1)",
+        3: "B/S : Betul atau Salah",
+        4: "Menjodohkan"
+      };
+
+      let tbodyHtml = "";
+      rows.forEach((r, idx) => {
+        const st = getBentukStyle(r.bentuk_soal);
+        const bgBentuk = st.bg;
+        const bgLevel = String(r.bentuk_soal || "").toUpperCase() === "B/S" ? "#FF0000" : bgBentuk;
+        const bgNomor = String(r.bentuk_soal || "").toUpperCase() === "B/S" ? "#FF0000" : bgBentuk;
+        const txtColor = String(r.bentuk_soal || "").toUpperCase() === "B/S" ? "#FFFFFF" : "#000000";
+
+        tbodyHtml += `<tr style="height:26pt;">`;
+        if (idx === 0) {
+          tbodyHtml += `<td rowspan="${rows.length}" style="border:1px solid #000; padding:8px; vertical-align:top; text-align:center; width:170pt; line-height:1.45;">${esc(data.capaian_pembelajaran)}</td>`;
+        }
+        if (materiSpans[idx] > 0) {
+          tbodyHtml += `<td rowspan="${materiSpans[idx]}" style="border:1px solid #000; padding:6px; vertical-align:middle; text-align:center; width:95pt;">${esc(r.materi)}</td>`;
+        }
+        tbodyHtml += `
+          <td style="border:1px solid #000; padding:6px 8px; vertical-align:middle; text-align:left; width:260pt;">${esc(r.indikator)}</td>
+          <td style="border:1px solid #000; padding:6px; vertical-align:middle; text-align:center; background-color:${bgBentuk}; color:${txtColor}; width:75pt;">${esc(r.bentuk_soal)}</td>
+          <td style="border:1px solid #000; padding:6px; vertical-align:middle; text-align:center; background-color:${bgLevel}; color:${txtColor}; width:75pt;">${esc(r.tingkat_kesukaran)}</td>
+          <td style="border:1px solid #000; padding:6px; vertical-align:middle; text-align:center; background-color:${bgNomor}; color:${txtColor}; width:70pt;">${esc(r.nomor_soal)}</td>
+          <td style="width:24pt;"></td>
+          <td colspan="3" style="padding:4px 8px; vertical-align:middle; text-align:left;">${legendMap[idx] ? esc(legendMap[idx]) : ""}</td>
+        </tr>`;
+      });
+
+      const excelHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /></head>
+        <body style="font-family:'Times New Roman', serif; font-size:11pt;">
+          <table>
+            <tr>
+              <td colspan="6" style="font-weight:bold; font-size:12pt; text-align:center; padding:6px;">${esc(data.judul_header)}</td>
+            </tr>
+            <tr><td colspan="6"></td></tr>
+            <tr>
+              <td style="font-weight:bold;">Mata Pelajaran</td>
+              <td colspan="5" style="font-weight:bold;">: ${esc(data.mapel)}</td>
+            </tr>
+            <tr><td colspan="6"></td></tr>
+            <tr style="font-weight:bold; text-align:center; height:28pt;">
+              <td style="border:1px solid #000; padding:6px;">Capaian Pembelajaran</td>
+              <td style="border:1px solid #000; padding:6px;">Materi</td>
+              <td style="border:1px solid #000; padding:6px;">Indikator Soal</td>
+              <td style="border:1px solid #000; padding:6px;">Bentuk Soal</td>
+              <td style="border:1px solid #000; padding:6px;">Tingkat Kesukaran</td>
+              <td style="border:1px solid #000; padding:6px;">Nomor Soal</td>
+            </tr>
+            ${tbodyHtml}
+          </table>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(["\uFEFF" + excelHtml], { type: "application/vnd.ms-excel;charset=utf-8" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      const safeName = (data.mapel || "Kisi_Kisi").replace(/[^a-z0-9]/gi, "_");
+      link.download = `Kisi_Kisi_${safeName}_${new Date().toISOString().slice(0, 10)}.xls`;
+      link.click();
+    };
 
     function startProgressSimulation(targetEl, stages) {
       let pct = 5;
