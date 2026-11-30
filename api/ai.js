@@ -47,7 +47,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { action, fileBase64, fileName, mimeType, rawText, uploadCategory, kisiList } = req.body;
+    const { action, fileBase64, fileName, mimeType, rawText, uploadCategory, kisiList, soalList, mapel, kelas, semester } = req.body;
     const genAI = new GoogleGenerativeAI(apiKey);
 
     let extractedContent = rawText || "";
@@ -156,6 +156,55 @@ Format JSON:
 }
 Kisi-kisi:
 ${JSON.stringify(kisiList)}`;
+
+      const result = await generateFast(genAI, [prompt]);
+      return res.status(200).json(parseCleanJSON(result.response.text()));
+    }
+
+    if (action === "generate_kisi_from_soal") {
+      const compactSoal = (soalList || []).map((s, idx) => ({
+        nomor: idx + 1,
+        tipe: s.tipe,
+        pertanyaan: s.pertanyaan,
+      }));
+
+      const prompt = `Kamu adalah pakar kurikulum pendidikan Indonesia. Buatlah tabel Kisi-Kisi Soal Asesmen yang sistematis berdasarkan daftar soal berikut.
+Informasi Asesmen:
+- Mata Pelajaran: ${mapel || "-"}
+- Kelas: ${kelas || "-"}
+- Semester/Keterangan: ${semester || "-"}
+
+Aturan Wajib:
+1. Kelompokkan soal-soal yang berdekatan dan membahas topik/materi yang sama ke dalam satu nama "materi" yang identik agar bisa digabung (merge) di Excel.
+2. Buat ringkasan "capaian_pembelajaran" yang komprehensif mencakup seluruh materi tersebut (misal: "Materi A: Memahami..., Materi B: Mendeskripsikan...").
+3. Jika beberapa nomor soal berurutan memiliki bentuk soal yang sama dan menguji indikator yang sama, gabungkan dalam satu baris (contoh "nomor_soal": "4, 5, 6"). Jika indikatornya berbeda, buat baris terpisah.
+4. "indikator" wajib diawali kata "Siswa mampu ..." dengan kata kerja operasional yang sesuai.
+5. "bentuk_soal" gunakan kode baku persis:
+   - "PG" untuk tipe pg
+   - "PGK" untuk tipe pg_kompleks
+   - "B/S" untuk tipe benar_salah
+   - "Menjodohkan" untuk tipe menjodohkan
+   - "Isian" untuk tipe isian
+6. "tingkat_kesukaran" tentukan proporsional: "Mudah", "Sedang", atau "Sulit".
+
+Kembalikan HANYA JSON valid dengan format berikut:
+{
+  "judul_header": "KISI-KISI SOAL ASESMEN ${(semester || 'SEMESTER GASAL').toUpperCase()} KELAS ${(kelas || '').toUpperCase()}",
+  "mapel": "${(mapel || '').toUpperCase()}",
+  "capaian_pembelajaran": "Teks Capaian Pembelajaran lengkap sesuai materi",
+  "rows": [
+    {
+      "materi": "Nama Materi Pokok",
+      "indikator": "Siswa mampu ...",
+      "bentuk_soal": "PG",
+      "tingkat_kesukaran": "Sedang",
+      "nomor_soal": "1"
+    }
+  ]
+}
+
+Daftar Soal:
+${JSON.stringify(compactSoal)}`;
 
       const result = await generateFast(genAI, [prompt]);
       return res.status(200).json(parseCleanJSON(result.response.text()));
