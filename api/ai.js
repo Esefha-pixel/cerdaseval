@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import mammoth from "mammoth";
 
 export const config = {
+  maxDuration: 60,
   api: {
     bodyParser: {
       sizeLimit: "10mb",
@@ -14,28 +15,22 @@ function parseCleanJSON(text) {
   return JSON.parse(cleaned);
 }
 
-async function generateWithFallback(genAI, parts) {
-  const models = ["gemini-3.8-flash", "gemini-3.8-flash-lite", "gemini-2.5-flash-lite"];
+async function generateFast(genAI, parts) {
+  const models = ["gemini-3.8-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
   let lastError = null;
 
   for (const modelName of models) {
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const model = genAI.getGenerativeModel({
-          model: modelName,
-          generationConfig: { responseMimeType: "application/json" },
-        });
-        return await model.generateContent(parts);
-      } catch (err) {
-        lastError = err;
-        const msg = err.message || "";
-        const isBusy = msg.includes("503") || msg.includes("429") || msg.toLowerCase().includes("high demand");
-        if (isBusy) {
-          await new Promise((r) => setTimeout(r, 1500));
-          continue;
-        }
-        break; // Jika error 404/lainnya, langsung pindah ke model berikutnya
-      }
+    try {
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.2,
+        },
+      });
+      return await model.generateContent(parts);
+    } catch (err) {
+      lastError = err;
     }
   }
   throw lastError;
@@ -83,92 +78,86 @@ export default async function handler(req, res) {
 
     if (action === "parse_upload") {
       if (uploadCategory === "kisi_kisi") {
-        const prompt = `Kamu adalah pakar evaluasi pendidikan Indonesia. Analisa dokumen kisi-kisi berikut dan deteksi otomatis mata pelajaran, jenjang/kelas, serta kategori semester/tes.
-Ekstrak setiap indikator soal ke dalam JSON dengan format persis berikut:
+        const prompt = `Analisa kisi-kisi berikut dan deteksi mapel, kelas, serta semester.
+Kembalikan HANYA JSON valid:
 {
   "mapel": "Nama Mata Pelajaran",
-  "kelas": "Kelas & Jenjang (misal: Kelas II SD/MI atau Kelas X SMK)",
-  "semester": "Semester / Jenis Tes (misal: SAS Ganjil)",
+  "kelas": "Kelas & Jenjang",
+  "semester": "Semester / Jenis Tes",
   "indikator": [
     {
       "no": 1,
-      "materi": "Nama materi",
-      "indikator": "Bunyi indikator soal lengkap",
-      "level": "C1 / C2 / C3",
+      "materi": "Materi",
+      "indikator": "Bunyi indikator",
+      "level": "C1/C2/C3",
       "tipe": "pg | pg_kompleks | benar_salah | isian",
-      "butuh_gambar": true
+      "butuh_gambar": false
     }
   ]
 }
-Nama file: ${fileName || "input_teks"}
-Konten dokumen:
+File: ${fileName || "kisi"}
+Konten:
 ${extractedContent}`;
 
         const parts = pdfPart ? [prompt, pdfPart] : [prompt];
-        const result = await generateWithFallback(genAI, parts);
+        const result = await generateFast(genAI, parts);
         return res.status(200).json(parseCleanJSON(result.response.text()));
       }
 
       if (uploadCategory === "soal_tetap") {
-        const prompt = `Kamu adalah pakar ekstraksi naskah ujian. Ekstrak SELURUH soal beserta kunci jawaban dari dokumen berikut.
-PERHATIAN PENTING:
-1. Pada dokumen HTML dari Word, opsi jawaban yang diberi warna merah (misal style="color:#ff0000" atau tag merah atau ditebalkan khusus) adalah KUNCI JAWABAN.
-2. Jika kunci jawaban diletakkan di tabel bagian bawah dokumen (seperti pada soal Benar/Salah atau Menjodohkan), cocokan dengan nomor soal yang sesuai!
-3. Identifikasi tipe tiap soal secara akurat:
-   - "pg": Pilihan Ganda biasa (1 jawaban benar, simpan kunci dalam index angka 0=A, 1=B, 2=C, 3=D, 4=E).
-   - "pg_kompleks": Pilihan Ganda Kompleks (lebih dari 1 jawaban benar, simpan kunci dalam array index angka, misal [0, 2, 4]).
-   - "benar_salah": Pernyataan Benar atau Salah (kunci: "Benar" atau "Salah").
-   - "menjodohkan": Soal menjodohkan (opsi berisi daftar pilihan Kolom B, kunci berisi huruf/teks pasangan yang benar).
-   - "isian": Isian singkat (kunci berisi teks jawaban singkat).
+        const prompt = `Ekstrak seluruh soal & kunci jawaban dari dokumen berikut ke JSON.
+Aturan:
+- Pada HTML Word, opsi warna merah (kunci-merah / color:#ff0000) adalah KUNCI JAWABAN.
+- Cocokkan kunci jawaban dari tabel bagian bawah (untuk Benar/Salah atau Menjodohkan).
+- Tipe: "pg" (kunci angka 0=A..4=E), "pg_kompleks" (kunci array angka misal [0,2]), "benar_salah" (kunci "Benar"/"Salah"), "menjodohkan" (opsi = daftar Kolom B, kunci = huruf/teks pasangan), "isian" (kunci teks).
+- Buat pembahasan ringkas maksimal 1 kalimat agar proses cepat.
 
-Kembalikan HANYA JSON dengan struktur berikut:
+Format JSON:
 {
-  "mapel": "Nama Mata Pelajaran (tebak dari nama file atau isi soal)",
-  "kelas": "Kelas & Jenjang (misal: Kelas X SMK)",
-  "semester": "Semester / Jenis Tes",
+  "mapel": "Nama Mapel",
+  "kelas": "Kelas & Jenjang",
+  "semester": "Semester",
   "soal": [
     {
       "id": 1,
-      "tipe": "pg | pg_kompleks | benar_salah | menjodohkan | isian",
-      "pertanyaan": "Teks pertanyaan lengkap",
-      "opsi": ["Teks opsi A", "Teks opsi B", "..."],
+      "tipe": "pg",
+      "pertanyaan": "Teks soal",
+      "opsi": ["Opsi A", "Opsi B"],
       "kunci": 0,
-      "pembahasan": "Penjelasan singkat mengapa jawaban tersebut benar"
+      "pembahasan": "Alasan singkat"
     }
   ]
 }
-Nama file: ${fileName || "naskah_soal"}
-Konten dokumen:
+File: ${fileName || "soal"}
+Konten:
 ${extractedContent}`;
 
         const parts = pdfPart ? [prompt, pdfPart] : [prompt];
-        const result = await generateWithFallback(genAI, parts);
+        const result = await generateFast(genAI, parts);
         return res.status(200).json(parseCleanJSON(result.response.text()));
       }
     }
 
     if (action === "generate_from_kisi") {
-      const prompt = `Buatkan paket soal baru yang segar, variatif, dan tidak monoton berdasarkan daftar indikator kisi-kisi berikut.
-Gunakan bahasa yang sesuai dengan jenjang kelasnya. Jika indikator menyebutkan gambar (seperti bangun datar, balok satuan, posisi benda, pola gambar), buatkan kode SVG sederhana yang bersih dan jelas (lebar max 280px, tinggi max 160px) pada field "svg".
-
-Kembalikan HANYA JSON dengan format:
+      const prompt = `Buat paket soal baru variatif dari kisi-kisi berikut sesuai jenjang kelasnya. Jika butuh gambar, isi field "svg" dengan SVG sederhana (max 280x160px), jika tidak isi "".
+Format JSON:
 {
   "soal": [
     {
       "id": 1,
-      "tipe": "pg | pg_kompleks | benar_salah | isian",
-      "pertanyaan": "Teks soal baru",
-      "svg": "<svg ...>...</svg> atau kosongkan string jika tidak butuh gambar",
-      "opsi": ["Opsi A", "Opsi B", "Opsi C", "Opsi D"],
+      "tipe": "pg",
+      "pertanyaan": "Teks soal",
+      "svg": "",
+      "opsi": ["A", "B", "C", "D"],
       "kunci": 0,
       "pembahasan": "Pembahasan singkat"
     }
   ]
 }
-Data Kisi-Kisi:
+Kisi-kisi:
 ${JSON.stringify(kisiList)}`;
 
-      const result = await generateWithFallback(genAI, [prompt]);
+      const result = await generateFast(genAI, [prompt]);
       return res.status(200).json(parseCleanJSON(result.response.text()));
     }
 
