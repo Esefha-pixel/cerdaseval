@@ -19,6 +19,11 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+  <!-- BANNER STATUS KONEKSI -->
+  <div id="networkBanner" class="hidden bg-red-600 text-white text-xs font-bold text-center py-2 px-4 sticky top-0 z-50">
+    ⚠️ Koneksi internet terputus. Jangan tutup halaman ini—jawabanmu tetap tersimpan otomatis di perangkat dan bisa dikirim saat sinyal kembali.
+  </div>
+
   <!-- HEADER -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -38,8 +43,9 @@
   <!-- STICKY ACTION BAR (MUNCUL SAAT MENGERJAKAN SOAL) -->
   <div id="stickyQuizBar" class="hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 sticky-bar z-40">
     <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <div class="text-xs sm:text-sm text-slate-600 font-medium">
-        Terjawab: <span id="answeredCount" class="font-bold text-blue-700">0</span> / <span id="totalQuizCount">0</span>
+      <div class="text-xs sm:text-sm text-slate-600 font-medium flex items-center gap-2">
+        <span>Terjawab: <span id="answeredCount" class="font-bold text-blue-700">0</span> / <span id="totalQuizCount">0</span></span>
+        <span id="autoSaveBadge" class="hidden sm:inline-block text-[11px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full font-semibold">● Tersimpan lokal</span>
       </div>
       <div class="flex items-center gap-2 sm:gap-3">
         <button id="btnResetQuiz" onclick="resetAndRegenerate()" class="hidden px-4 py-2.5 rounded-xl border-2 border-amber-500 text-amber-700 font-bold text-sm hover:bg-amber-50 transition flex items-center gap-1.5">
@@ -127,9 +133,69 @@
     let userAnswers = {};
     let draftParsedData = null;
     let adminTab = "assessments";
+    let isQuizInProgress = false;
+
+    // ==================== DETEKSI KONEKSI & AUTO-SAVE DRAFT ====================
+    function updateOnlineStatus() {
+      const banner = document.getElementById("networkBanner");
+      if (!navigator.onLine) {
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+    window.addEventListener("online", updateOnlineStatus);
+    window.addEventListener("offline", updateOnlineStatus);
+
+    window.addEventListener("beforeunload", (e) => {
+      if (isQuizInProgress && currentQuestions.length > 0) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    });
+
+    function getDraftKey(assessmentId) {
+      return `cerdaseval_draft_${assessmentId}`;
+    }
+
+    function saveQuizDraft() {
+      if (!currentQuiz || !currentQuestions.length) return;
+      try {
+        const payload = {
+          studentInfo,
+          currentQuestions,
+          userAnswers,
+          savedAt: new Date().toISOString()
+        };
+        localStorage.setItem(getDraftKey(currentQuiz.id), JSON.stringify(payload));
+        const badge = document.getElementById("autoSaveBadge");
+        if (badge) {
+          badge.textContent = "✓ Tersimpan di perangkat";
+          setTimeout(() => {
+            if (badge) badge.textContent = "● Tersimpan lokal";
+          }, 1200);
+        }
+      } catch (_) {}
+    }
+
+    function loadQuizDraft(assessmentId) {
+      try {
+        const raw = localStorage.getItem(getDraftKey(assessmentId));
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function clearQuizDraft(assessmentId) {
+      try {
+        localStorage.removeItem(getDraftKey(assessmentId));
+      } catch (_) {}
+    }
 
     // INIT
     window.addEventListener("DOMContentLoaded", async () => {
+      updateOnlineStatus();
       const savedSub = sessionStorage.getItem("cerdaseval_sub");
       if (savedSub) {
         currentUser = JSON.parse(savedSub);
@@ -182,7 +248,18 @@
       if (directId) {
         const snap = await getDoc(doc(db, "assessments", directId));
         if (snap.exists() && snap.data().aktif) {
-          renderStudentEntryForm({ id: snap.id, ...snap.data() });
+          const assessmentData = { id: snap.id, ...snap.data() };
+          const savedDraft = loadQuizDraft(directId);
+          if (savedDraft && savedDraft.currentQuestions && savedDraft.currentQuestions.length > 0 && savedDraft.studentInfo?.nama) {
+            currentQuiz = assessmentData;
+            studentInfo = savedDraft.studentInfo;
+            currentQuestions = savedDraft.currentQuestions;
+            userAnswers = savedDraft.userAnswers || {};
+            isQuizInProgress = true;
+            renderQuizQuestions(true);
+            return;
+          }
+          renderStudentEntryForm(assessmentData);
           return;
         }
         document.getElementById("appMain").innerHTML = `
@@ -199,6 +276,8 @@
 
     // ==================== LANDING PAGE & STUDENT VIEWS ====================
     window.goHome = () => {
+      if (isQuizInProgress && !confirm("Pengerjaan masih berlangsung. Yakin kembali ke halaman awal?")) return;
+      isQuizInProgress = false;
       document.getElementById("stickyQuizBar").classList.add("hidden");
       window.history.replaceState({}, "", window.location.pathname);
       renderStudentHome();
@@ -326,12 +405,14 @@
 
       studentInfo = { nama, kelas };
       userAnswers = {};
+      isQuizInProgress = true;
 
       if (currentQuiz.tipe === "kisi_kisi") {
         await generateDynamicQuestions();
       } else {
         currentQuestions = currentQuiz.items || [];
-        renderQuizQuestions();
+        saveQuizDraft();
+        renderQuizQuestions(false);
       }
     };
 
@@ -365,7 +446,9 @@
         await new Promise(r => setTimeout(r, 300));
         currentQuestions = data.soal || [];
         userAnswers = {};
-        renderQuizQuestions();
+        isQuizInProgress = true;
+        saveQuizDraft();
+        renderQuizQuestions(false);
       } catch (err) {
         progress.stop();
         main.innerHTML = `<div class="bg-red-50 text-red-700 p-6 rounded-2xl max-w-lg mx-auto">Terjadi kesalahan: ${err.message}</div>`;
@@ -374,15 +457,22 @@
 
     window.resetAndRegenerate = async () => {
       if (confirm("Buat variasi soal baru dari kisi-kisi? Jawabanmu saat ini akan di-reset.")) {
+        clearQuizDraft(currentQuiz.id);
         await generateDynamicQuestions();
       }
     };
 
-    function renderQuizQuestions() {
+    function renderQuizQuestions(isRestored = false) {
       const main = document.getElementById("appMain");
       const letters = ["A", "B", "C", "D", "E"];
 
       main.innerHTML = `
+        ${isRestored ? `
+          <div class="mb-4 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+            <span>✓ <strong>Sesi dipulihkan otomatis:</strong> Jawabanmu sebelum halaman terputus/refresh berhasil dimuat kembali.</span>
+          </div>
+        ` : ''}
+
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="font-extrabold text-lg text-slate-800">${currentQuiz.mapel} <span class="text-xs font-normal text-slate-500">(${currentQuiz.kelas})</span></h2>
@@ -442,11 +532,13 @@
     }
 
     function renderQuestionInput(q, idx, letters) {
+      const saved = userAnswers[idx];
+
       if (q.tipe === "pg") {
         return `<div class="space-y-2">
           ${(q.opsi || []).map((opt, oIdx) => `
             <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer transition">
-              <input type="radio" name="q_${idx}" value="${oIdx}" onchange="setAns(${idx}, ${oIdx})" class="w-4 h-4 text-blue-600" />
+              <input type="radio" name="q_${idx}" value="${oIdx}" ${Number(saved) === oIdx ? 'checked' : ''} onchange="setAns(${idx}, ${oIdx})" class="w-4 h-4 text-blue-600" />
               <span class="font-bold text-xs text-slate-500">${letters[oIdx] || oIdx+1}.</span>
               <span class="text-sm text-slate-700">${opt}</span>
             </label>
@@ -454,10 +546,11 @@
         </div>`;
       }
       if (q.tipe === "pg_kompleks") {
+        const savedArr = Array.isArray(saved) ? saved.map(Number) : [];
         return `<div class="space-y-2">
           ${(q.opsi || []).map((opt, oIdx) => `
             <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer transition">
-              <input type="checkbox" value="${oIdx}" onchange="toggleMultiAns(${idx}, ${oIdx}, this.checked)" class="w-4 h-4 rounded text-blue-600" />
+              <input type="checkbox" value="${oIdx}" ${savedArr.includes(oIdx) ? 'checked' : ''} onchange="toggleMultiAns(${idx}, ${oIdx}, this.checked)" class="w-4 h-4 rounded text-blue-600" />
               <span class="font-bold text-xs text-slate-500">${letters[oIdx] || oIdx+1}.</span>
               <span class="text-sm text-slate-700">${opt}</span>
             </label>
@@ -468,7 +561,7 @@
         return `<div class="flex gap-3">
           ${["Benar", "Salah"].map(val => `
             <label class="flex-1 flex items-center justify-center gap-2 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer font-semibold text-sm">
-              <input type="radio" name="q_${idx}" value="${val}" onchange="setAns(${idx}, '${val}')" class="w-4 h-4 text-blue-600" />
+              <input type="radio" name="q_${idx}" value="${val}" ${saved === val ? 'checked' : ''} onchange="setAns(${idx}, '${val}')" class="w-4 h-4 text-blue-600" />
               <span>${val}</span>
             </label>
           `).join("")}
@@ -481,16 +574,18 @@
           ${(q.opsi || []).map((opt, oIdx) => {
             const letter = allLetters[oIdx] || String(oIdx + 1);
             const cleanOpt = String(opt).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
-            return `<option value="${letter}">${letter}. ${cleanOpt}</option>`;
+            return `<option value="${letter}" ${saved === letter ? 'selected' : ''}>${letter}. ${cleanOpt}</option>`;
           }).join("")}
         </select>`;
       }
-      return `<input type="text" oninput="setAns(${idx}, this.value)" placeholder="Ketik jawaban singkatmu di sini..." class="w-full sm:w-96 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />`;
+      const escVal = saved ? String(saved).replace(/"/g, "&quot;") : "";
+      return `<input type="text" value="${escVal}" oninput="setAns(${idx}, this.value)" placeholder="Ketik jawaban singkatmu di sini..." class="w-full sm:w-96 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />`;
     }
 
     window.setAns = (idx, val) => {
       userAnswers[idx] = val;
       updateAnsweredCounter();
+      saveQuizDraft();
     };
 
     window.toggleMultiAns = (idx, oIdx, checked) => {
@@ -503,6 +598,7 @@
       if (arr.length > 0) userAnswers[idx] = arr.sort();
       else delete userAnswers[idx];
       updateAnsweredCounter();
+      saveQuizDraft();
     };
 
     function updateAnsweredCounter() {
@@ -511,6 +607,10 @@
     }
 
     window.submitQuiz = async () => {
+      if (!navigator.onLine) {
+        return alert("Koneksi internetmu sedang terputus. Tenang, semua jawabanmu sudah tersimpan aman di perangkat ini. Silakan tunggu sinyal kembali lalu tekan 'Koreksi & Selesai' lagi.");
+      }
+
       const unanswered = currentQuestions.length - Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
       if (unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengakhiri pengerjaan sekarang?`)) return;
 
@@ -607,6 +707,9 @@
           submitted_at: new Date().toISOString()
         });
 
+        clearQuizDraft(currentQuiz.id);
+        isQuizInProgress = false;
+
         if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
           localStorage.setItem(`done_${currentQuiz.id}_${studentInfo.nama.toLowerCase()}_${studentInfo.kelas.toLowerCase()}`, "1");
         }
@@ -642,8 +745,8 @@
         `;
       } catch (err) {
         btnSubmit.disabled = false;
-        btnSubmit.textContent = "✓ Koreksi & Selesai";
-        alert("Gagal menyimpan jawaban: " + err.message);
+        btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
+        alert("Gagal mengirim karena koneksi tidak stabil. Jawabanmu tetap tersimpan di perangkat—silakan klik 'Koreksi & Selesai' lagi setelah sinyal membaik.");
       }
     };
 
@@ -724,6 +827,7 @@
     // ==================== ADMIN DASHBOARD ====================
     window.openAdminDashboard = async () => {
       if (!currentUser) return openLoginModal();
+      isQuizInProgress = false;
       document.getElementById("stickyQuizBar").classList.add("hidden");
       const main = document.getElementById("appMain");
 
