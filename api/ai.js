@@ -9,6 +9,11 @@ export const config = {
   },
 };
 
+function parseCleanJSON(text) {
+  const cleaned = text.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
+  return JSON.parse(cleaned);
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -20,10 +25,10 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { action, fileBase64, fileName, mimeType, rawText, uploadCategory, kisiList, jumlahSoal } = req.body;
+    const { action, fileBase64, fileName, mimeType, rawText, uploadCategory, kisiList } = req.body;
     const genAI = new GoogleGenerativeAI(apiKey);
     const model = genAI.getGenerativeModel({
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       generationConfig: { responseMimeType: "application/json" },
     });
 
@@ -71,7 +76,7 @@ Ekstrak setiap indikator soal ke dalam JSON dengan format persis berikut:
       "indikator": "Bunyi indikator soal lengkap",
       "level": "C1 / C2 / C3",
       "tipe": "pg | pg_kompleks | benar_salah | isian",
-      "butuh_gambar": true/false
+      "butuh_gambar": true
     }
   ]
 }
@@ -81,7 +86,7 @@ ${extractedContent}`;
 
         const parts = pdfPart ? [prompt, pdfPart] : [prompt];
         const result = await model.generateContent(parts);
-        return res.status(200).json(JSON.parse(result.response.text()));
+        return res.status(200).json(parseCleanJSON(result.response.text()));
       }
 
       if (uploadCategory === "soal_tetap") {
@@ -118,7 +123,7 @@ ${extractedContent}`;
 
         const parts = pdfPart ? [prompt, pdfPart] : [prompt];
         const result = await model.generateContent(parts);
-        return res.status(200).json(JSON.parse(result.response.text()));
+        return res.status(200).json(parseCleanJSON(result.response.text()));
       }
     }
 
@@ -145,7 +150,7 @@ Data Kisi-Kisi:
 ${JSON.stringify(kisiList)}`;
 
       const result = await model.generateContent(prompt);
-      return res.status(200).json(JSON.parse(result.response.text()));
+      return res.status(200).json(parseCleanJSON(result.response.text()));
     }
 
     return res.status(400).json({ error: "Aksi tidak dikenali." });
