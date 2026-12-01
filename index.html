@@ -1466,7 +1466,6 @@
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
             <button onclick="openAssessmentPreviewModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
-            <button onclick="openEditAssessmentModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">✏️ Edit</button>
             <button onclick="openSetTimerModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100">⏱️ Atur Timer</button>
             ${item.tipe === 'soal_tetap' ? `
               <button onclick="generateKisiFromAssessment(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
@@ -1543,7 +1542,31 @@
           </button>
         `;
       }
+const editBtnHtml = `
+        <button onclick="closeAssessmentPreviewModal(); openEditAssessmentModal(${idx});" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1.5">
+          ✏️ Edit Paket
+        </button>
+      `;
 
+      const printActionsEl = document.getElementById("assessmentModalPrintActions");
+      if (item.tipe === "kisi_kisi") {
+        printActionsEl.innerHTML = `
+          ${editBtnHtml}
+          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+            🖨 Cetak Daftar Kisi-Kisi
+          </button>
+        `;
+      } else {
+        printActionsEl.innerHTML = `
+          ${editBtnHtml}
+          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+            🖨 Cetak Soal (Tanpa Kunci)
+          </button>
+          <button onclick="printAssessmentSheet(${idx}, true)" class="btn-eval text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+            🖨 Cetak + Kunci & Pembahasan
+          </button>
+        `;
+      }
       const modalBodyEl = document.getElementById("assessmentModalBody");
       modalBodyEl.innerHTML = items.map((q, i) => {
         if (item.tipe === "kisi_kisi") {
