@@ -16,6 +16,16 @@
     .btn-eval:hover { filter: brightness(1.06); }
     .sticky-bar { box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08); }
   </style>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -159,6 +169,41 @@
       }
       return url;
     }
+
+    // ==================== HELPER SIMBOL UNICODE & RUMUS (SEMUA MAPEL) ====================
+    function escapeMathSafeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/\r?\n/g, "<br>");
+    }
+
+    function typesetMath(targetEl = null) {
+      if (!window.MathJax || typeof window.MathJax.typesetPromise !== "function") return;
+      const targets = targetEl ? [targetEl] : undefined;
+      window.MathJax.typesetClear?.(targets);
+      window.MathJax.typesetPromise(targets).catch(() => {});
+    }
+
+    const QUICK_SYMBOLS = [
+      "×", "÷", "±", "≠", "≤", "≥", "≈", "√", "∛", "π", "°",
+      "²", "³", "ⁿ", "½", "⅓", "¼", "¾", "∆", "∑", "∫", "∞",
+      "α", "β", "θ", "λ", "μ", "Ω", "→", "⇌", "↑", "↓", "$...$"
+    ];
+
+    window.insertSymbolToFocused = (sym) => {
+      const el = window._lastFocusedMathInput;
+      if (!el) return alert("Klik dulu kotak pertanyaan/pembahasan yang ingin disisipi simbol.");
+      const start = el.selectionStart ?? el.value.length;
+      const end = el.selectionEnd ?? el.value.length;
+      const val = el.value;
+      el.value = val.slice(0, start) + sym + val.slice(end);
+      el.focus();
+      const pos = start + sym.length;
+      el.setSelectionRange(pos, pos);
+      el.dispatchEvent(new Event("change"));
+    };
 
     async function hasAlreadySubmittedInFirestore(assessmentId, nama, kelas) {
       const normName = normalizeIdentity(nama);
@@ -713,7 +758,7 @@
                 <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">${idx + 1}</span>
                 <div class="flex-1">
                   <span class="text-[11px] uppercase tracking-wider font-bold text-slate-400 block mb-1">${formatTipeLabel(q.tipe)}</span>
-                  <p class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">${q.pertanyaan}</p>
+                  <p class="text-sm sm:text-base font-medium text-slate-800 leading-relaxed">${escapeMathSafeHtml(q.pertanyaan)}</p>
                   ${imgSrc ? `<div class="my-3"><img src="${imgSrc}" alt="Gambar Soal ${idx + 1}" class="max-h-72 rounded-xl border border-slate-200 object-contain bg-white p-1" onerror="this.style.display='none'" /></div>` : ''}
                   ${q.svg ? `<div class="my-3 p-3 bg-slate-50 rounded-xl inline-block border border-slate-100">${q.svg}</div>` : ''}
                 </div>
@@ -750,6 +795,7 @@
       } else {
         stopQuizCountdown();
       }
+      typesetMath(main);
     }
 
     function formatTipeLabel(tipe) {
@@ -772,7 +818,7 @@
             <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer transition">
               <input type="radio" name="q_${idx}" value="${oIdx}" ${Number(saved) === oIdx ? 'checked' : ''} onchange="setAns(${idx}, ${oIdx})" class="w-4 h-4 text-blue-600" />
               <span class="font-bold text-xs text-slate-500">${letters[oIdx] || oIdx+1}.</span>
-              <span class="text-sm text-slate-700">${opt}</span>
+              <span class="text-sm text-slate-700">${escapeMathSafeHtml(opt)}</span>
             </label>
           `).join("")}
         </div>`;
@@ -784,7 +830,7 @@
             <label class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-blue-50/50 cursor-pointer transition">
               <input type="checkbox" value="${oIdx}" ${savedArr.includes(oIdx) ? 'checked' : ''} onchange="toggleMultiAns(${idx}, ${oIdx}, this.checked)" class="w-4 h-4 rounded text-blue-600" />
               <span class="font-bold text-xs text-slate-500">${letters[oIdx] || oIdx+1}.</span>
-              <span class="text-sm text-slate-700">${opt}</span>
+              <span class="text-sm text-slate-700">${escapeMathSafeHtml(opt)}</span>
             </label>
           `).join("")}
         </div>`;
@@ -1424,7 +1470,8 @@
         `;
       }
 
-      document.getElementById("assessmentModalBody").innerHTML = items.map((q, i) => {
+      const modalBodyEl = document.getElementById("assessmentModalBody");
+      modalBodyEl.innerHTML = items.map((q, i) => {
         if (item.tipe === "kisi_kisi") {
           return `
             <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70">
@@ -1432,7 +1479,7 @@
                 <span class="font-extrabold text-blue-800">Indikator No. ${i + 1}</span>
                 <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">${formatTipeLabel(q.tipe)}</span>
               </div>
-              <p class="text-sm text-slate-800 leading-relaxed">${q.indikator || '-'}</p>
+              <p class="text-sm text-slate-800 leading-relaxed">${escapeMathSafeHtml(q.indikator || '-')}</p>
             </div>
           `;
         }
@@ -1444,25 +1491,25 @@
               <span class="font-extrabold text-blue-800">Soal No. ${i + 1}</span>
               <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[11px]">${formatTipeLabel(q.tipe)}</span>
             </div>
-            <p class="text-sm font-medium text-slate-800 leading-relaxed">${q.pertanyaan || '-'}</p>
+            <p class="text-sm font-medium text-slate-800 leading-relaxed">${escapeMathSafeHtml(q.pertanyaan || '-')}</p>
             ${imgSrc ? `<div class="my-2"><img src="${imgSrc}" alt="Gambar Soal ${i + 1}" class="max-h-56 rounded-lg border border-slate-200 object-contain" onerror="this.style.display='none'" /></div>` : ''}
             ${q.svg ? `<div class="p-2.5 bg-slate-50 rounded-lg inline-block border border-slate-100">${q.svg}</div>` : ''}
             ${Array.isArray(q.opsi) && q.opsi.length > 0 ? `
               <div class="grid sm:grid-cols-2 gap-1.5 pt-1">
                 ${q.opsi.map((opt, oIdx) => {
                   const cleanOpt = String(opt).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "");
-                  return `<div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700"><strong>${letters[oIdx] || oIdx + 1}.</strong> ${cleanOpt}</div>`;
+                  return `<div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-slate-700"><strong>${letters[oIdx] || oIdx + 1}.</strong> ${escapeMathSafeHtml(cleanOpt)}</div>`;
                 }).join("")}
               </div>
             ` : ''}
             <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
-                ✓ Kunci Jawaban: ${formatAssessmentKeyDisplay(q)}
+                ✓ Kunci Jawaban: ${escapeMathSafeHtml(formatAssessmentKeyDisplay(q))}
               </span>
             </div>
             ${q.pembahasan ? `
               <div class="text-slate-600 bg-blue-50/60 px-3 py-2 rounded-lg border border-blue-100">
-                <strong class="text-blue-800">Pembahasan:</strong> ${q.pembahasan}
+                <strong class="text-blue-800">Pembahasan:</strong> ${escapeMathSafeHtml(q.pembahasan)}
               </div>
             ` : ''}
           </div>
@@ -1470,6 +1517,7 @@
       }).join("");
 
       document.getElementById("assessmentPreviewModal").classList.remove("hidden");
+      typesetMath(modalBodyEl);
     };
 
     window.closeAssessmentPreviewModal = () => document.getElementById("assessmentPreviewModal").classList.add("hidden");
@@ -1581,6 +1629,13 @@
         <head>
           <meta charset="UTF-8" />
           <title>${esc(docTitle)}</title>
+          <script>
+            window.MathJax = {
+              tex: { inlineMath: [['$', '$'], ['\\\\(', '\\\\)']], displayMath: [['$$', '$$'], ['\\\\[', '\\\\]']] },
+              svg: { fontCache: 'global' }
+            };
+          <\/script>
+          <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"><\/script>
           <style>
             @page { size: A4; margin: 16mm 16mm 18mm 16mm; }
             body {
@@ -1722,7 +1777,7 @@
         </html>
       `);
       win.document.close();
-      setTimeout(() => { win.focus(); win.print(); }, 450);
+      setTimeout(() => { win.focus(); win.print(); }, 750);
     };
     
     // ==================== GENERATE KISI-KISI DARI SOAL ====================
@@ -2116,6 +2171,11 @@
             </div>
           </div>
 
+          <div class="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-600 mr-1">Sisipkan Simbol:</span>
+            ${QUICK_SYMBOLS.map(s => `<button type="button" onclick="insertSymbolToFocused('${s}')" class="px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-blue-50 text-xs font-semibold">${s}</button>`).join("")}
+          </div>
+
           <div class="space-y-3 max-h-96 overflow-y-auto pr-1 mb-4">
             ${items.map((it, idx) => {
               const previewImg = normalizeImageUrl(it.image_url);
@@ -2126,9 +2186,9 @@
                   <button onclick="removeDraftItem(${idx})" class="text-red-500 hover:underline">Hapus Nomor Ini</button>
                 </div>
                 ${draftParsedData.tipe === "kisi_kisi" ? `
-                  <input onchange="updateDraftField(${idx}, 'indikator', this.value)" value="${(it.indikator || '').replace(/"/g, '&quot;')}" class="w-full px-2.5 py-1.5 border rounded-lg" />
+                  <input onfocus="window._lastFocusedMathInput = this" onchange="updateDraftField(${idx}, 'indikator', this.value)" value="${(it.indikator || '').replace(/"/g, '&quot;')}" class="w-full px-2.5 py-1.5 border rounded-lg" />
                 ` : `
-                  <textarea onchange="updateDraftField(${idx}, 'pertanyaan', this.value)" rows="2" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
+                  <textarea onfocus="window._lastFocusedMathInput = this" onchange="updateDraftField(${idx}, 'pertanyaan', this.value)" rows="2" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-slate-600">🖼️ URL Gambar (Opsional):</span>
                     <input onchange="updateDraftImage(${idx}, this.value)" value="${(it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel link gambar / Google Drive (Pastikan akses 'Siapa saja yang memiliki link')" class="flex-1 min-w-[220px] px-2.5 py-1 border rounded-lg bg-slate-50" />
@@ -2432,7 +2492,8 @@
         <p class="text-xs text-slate-500">${r.mapel} • Nilai Akhir: <strong class="text-emerald-700 text-sm">${r.skor}</strong></p>
       `;
 
-      document.getElementById("reportModalBody").innerHTML = (r.detail || []).map(d => `
+      const reportBodyEl = document.getElementById("reportModalBody");
+      reportBodyEl.innerHTML = (r.detail || []).map(d => `
         <div class="p-4 rounded-xl border ${d.benar ? 'border-emerald-200 bg-emerald-50/40' : 'border-red-200 bg-red-50/40'}">
           <div class="flex items-center justify-between mb-1.5">
             <span class="font-extrabold text-slate-700">Soal No. ${d.no}</span>
@@ -2440,26 +2501,27 @@
               ${d.benar ? '✓ Benar' : '✗ Salah'}
             </span>
           </div>
-          <p class="text-slate-800 font-medium text-sm mb-2.5 leading-relaxed">${d.pertanyaan}</p>
+          <p class="text-slate-800 font-medium text-sm mb-2.5 leading-relaxed">${escapeMathSafeHtml(d.pertanyaan)}</p>
           <div class="grid sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-lg border border-slate-100">
             <div>
               <span class="text-[11px] text-slate-400 block">Jawaban Peserta:</span>
-              <span class="font-bold ${d.benar ? 'text-emerald-700' : 'text-red-600'}">${d.jawaban_siswa}</span>
+              <span class="font-bold ${d.benar ? 'text-emerald-700' : 'text-red-600'}">${escapeMathSafeHtml(d.jawaban_siswa)}</span>
             </div>
             <div>
               <span class="text-[11px] text-slate-400 block">Kunci Jawaban Benar:</span>
-              <span class="font-bold text-slate-800">${d.kunci}</span>
+              <span class="font-bold text-slate-800">${escapeMathSafeHtml(d.kunci)}</span>
             </div>
           </div>
           ${d.pembahasan ? `
             <div class="mt-2 text-slate-600 bg-blue-50/60 px-3 py-2 rounded-lg border border-blue-100">
-              <strong class="text-blue-800">Pembahasan:</strong> ${d.pembahasan}
+              <strong class="text-blue-800">Pembahasan:</strong> ${escapeMathSafeHtml(d.pembahasan)}
             </div>
           ` : ''}
         </div>
       `).join("");
 
       document.getElementById("studentReportModal").classList.remove("hidden");
+      typesetMath(reportBodyEl);
     };
 
     window.closeStudentReportModal = () => document.getElementById("studentReportModal").classList.add("hidden");
@@ -2509,7 +2571,121 @@
       link.click();
     };
 
-    // TAB 3: KELOLA SUB-ADMIN (SUPER ADMIN ONLY)
+    // TAB 3: KELOLA SUB-ADMIN (SUPER ADMIN ONLY) + AUTO-GENERATE USERNAME UNIK
+    let isSubUsernameManual = false;
+    let usernameSyncSeq = 0;
+
+    function cleanNameWords(fullName) {
+      return String(fullName || "")
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z\s]+/g, " ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    }
+
+    function pickSemiRandomChunk(word, minLen = 2, maxLen = 4) {
+      if (!word) return "";
+      if (word.length <= minLen) return word;
+      const maxTake = Math.min(maxLen, word.length);
+      const len = minLen + Math.floor(Math.random() * (maxTake - minLen + 1));
+      const maxStart = Math.max(0, word.length - len);
+      const start = Math.floor(Math.random() * (maxStart + 1));
+      return word.slice(start, start + len);
+    }
+
+    function buildReadableAcronymCandidate(fullName) {
+      const words = cleanNameWords(fullName);
+      if (!words.length) return "usr";
+
+      let candidate = "";
+      if (words.length === 1) {
+        const w = words[0];
+        const partA = w.slice(0, Math.min(3, w.length));
+        const partB = pickSemiRandomChunk(w.slice(1), 2, 4);
+        const tail = Math.random() < 0.5 && partB.length > 0 ? partB.slice(-1) : "";
+        candidate = `${partA}${partB}${tail}`;
+      } else {
+        const firstPart = words[0].slice(0, Math.random() < 0.65 ? 2 : 3);
+        const secondWord = words[1];
+        const secondPart = Math.random() < 0.7
+          ? secondWord.slice(0, Math.min(4, secondWord.length))
+          : pickSemiRandomChunk(secondWord, 3, 4);
+        const extraWord = words.length > 2 ? words[words.length - 1].slice(0, 2) : "";
+        candidate = `${firstPart}${secondPart}${extraWord}`;
+      }
+
+      candidate = candidate.replace(/[^a-z]/g, "").slice(0, 12);
+      if (candidate.length < 5) {
+        const filler = words.join("").replace(/[^a-z]/g, "");
+        candidate = (candidate + filler).slice(0, 6);
+      }
+      return candidate || "userx";
+    }
+
+    async function isUsernameTakenInDb(username, excludeId = "") {
+      const cleanUser = String(username || "").trim().toLowerCase();
+      if (!cleanUser) return true;
+      const q = query(collection(db, "sub_admins"), where("username", "==", cleanUser));
+      const snap = await getDocs(q);
+      return snap.docs.some(d => d.id !== excludeId);
+    }
+
+    async function generateUniqueSubUsernameAsync(fullName, excludeId = "") {
+      const cachedTaken = new Set(
+        (window._cachedSubAdmins || [])
+          .filter(u => u.id !== excludeId)
+          .map(u => String(u.username || "").toLowerCase())
+      );
+
+      for (let attempt = 0; attempt < 15; attempt++) {
+        const cand = buildReadableAcronymCandidate(fullName);
+        if (cachedTaken.has(cand)) continue;
+        if (!(await isUsernameTakenInDb(cand, excludeId))) return cand;
+      }
+
+      const base = buildReadableAcronymCandidate(fullName);
+      let counter = 2;
+      while (true) {
+        const numbered = `${base}${counter}`;
+        if (!cachedTaken.has(numbered) && !(await isUsernameTakenInDb(numbered, excludeId))) {
+          return numbered;
+        }
+        counter++;
+      }
+    }
+
+    window.syncSubAdminUsername = async () => {
+      if (isSubUsernameManual) return;
+      const seq = ++usernameSyncSeq;
+      const nameVal = document.getElementById("newSubName")?.value || "";
+      const userInput = document.getElementById("newSubUser");
+      if (!userInput) return;
+
+      if (!nameVal.trim()) {
+        userInput.value = "";
+        return;
+      }
+
+      const editId = document.getElementById("editSubId")?.value || "";
+      const uniqueUser = await generateUniqueSubUsernameAsync(nameVal, editId);
+      if (seq === usernameSyncSeq && !isSubUsernameManual) {
+        userInput.value = uniqueUser;
+      }
+    };
+
+    window.rerollSubUsername = () => {
+      isSubUsernameManual = false;
+      window.syncSubAdminUsername();
+    };
+
+    window.markManualSubUsername = () => {
+      const userInput = document.getElementById("newSubUser");
+      isSubUsernameManual = Boolean(userInput && userInput.value.trim().length > 0);
+    };
+
     async function renderAdminUsers() {
       if (currentUser.role !== "super") return;
       const container = document.getElementById("adminTabContent");
@@ -2524,15 +2700,18 @@
           <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Pengajar / Admin *</label>
-              <input id="newSubName" placeholder="Contoh: Umi Anisah" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
+              <input id="newSubName" oninput="syncSubAdminUsername()" placeholder="Contoh: Umi Anisah" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">Asal Sekolah (Khusus Super Admin) *</label>
               <input id="newSubSchool" placeholder="Contoh: SMK Negeri 1 Salatiga" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">Username *</label>
-              <input id="newSubUser" placeholder="huruf kecil tanpa spasi" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-[11px] font-bold text-slate-600">Username *</label>
+                <button type="button" onclick="rerollSubUsername()" class="text-[11px] font-bold text-blue-700 hover:underline">↻ Acak Ulang</button>
+              </div>
+              <input id="newSubUser" oninput="markManualSubUsername()" placeholder="otomatis dari nama lengkap" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Angka (4–6 digit) *</label>
@@ -2595,6 +2774,7 @@
       if (currentUser.role !== "super") return;
       const u = (window._cachedSubAdmins || [])[idx];
       if (!u) return;
+      isSubUsernameManual = true;
       document.getElementById("subFormTitle").textContent = `✏️ Edit Akun Sub-Admin: ${u.nama_guru}`;
       document.getElementById("editSubId").value = u.id;
       document.getElementById("newSubName").value = u.nama_guru;
@@ -2610,6 +2790,7 @@
     };
 
     window.resetSubAdminForm = () => {
+      isSubUsernameManual = false;
       document.getElementById("subFormTitle").textContent = "+ Tambah Akun Sub-Admin";
       document.getElementById("editSubId").value = "";
       document.getElementById("newSubName").value = "";
@@ -2636,14 +2817,21 @@
       if (!nama_guru || !asal_sekolah || !username || !pin) return alert("Lengkapi Nama, Asal Sekolah, Username, dan PIN Sub-Admin.");
       if (durType === "limited" && !valid_until) return alert("Pilih tanggal batas masa aktif akun.");
 
+      let finalUsername = username;
+      if (await isUsernameTakenInDb(finalUsername, editId)) {
+        finalUsername = await generateUniqueSubUsernameAsync(nama_guru, editId);
+        document.getElementById("newSubUser").value = finalUsername;
+        return alert(`Username "${username}" sudah digunakan. Sistem otomatis menggantinya ke "${finalUsername}". Periksa kembali lalu klik Simpan Sub-Admin.`);
+      }
+
       if (editId) {
-        await updateDoc(doc(db, "sub_admins", editId), { nama_guru, asal_sekolah, username, pin, valid_until });
+        await updateDoc(doc(db, "sub_admins", editId), { nama_guru, asal_sekolah, username: finalUsername, pin, valid_until });
         alert("Data Sub-Admin berhasil diperbarui!");
       } else {
         await addDoc(collection(db, "sub_admins"), {
           nama_guru,
           asal_sekolah,
-          username,
+          username: finalUsername,
           pin,
           valid_until,
           aktif: true,
@@ -2651,6 +2839,7 @@
         });
         alert("Sub-Admin baru berhasil ditambahkan!");
       }
+      isSubUsernameManual = false;
       renderAdminUsers();
     };
 
