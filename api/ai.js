@@ -132,6 +132,7 @@ ${extractedContent}`;
         const prompt = `Ekstrak seluruh soal & kunci jawaban dari dokumen berikut ke JSON.
 Aturan:
 - WAJIB salin teks pertanyaan dan opsi persis apa adanya sesuai dokumen asli. JANGAN mengganti simbol (misal: jangan ubah × menjadi x, ÷ menjadi /, atau pangkat ² ³ ⁴ menjadi ^2 ^3 ^4, dan jangan menambahkan format LaTeX $...$ jika di dokumen tidak ada).
+- ATURAN KHUSUS SOAL CERITA / WACANA / STIMULUS: Jika ada teks cerita, bacaan, dialog, puisi, atau stimulus (termasuk keterangan seperti "Bacalah teks berikut untuk menjawab soal nomor 1-3") yang berada di atas atau di luar nomor soal, WAJIB salin utuh seluruh teks cerita tersebut ke dalam field "pertanyaan" pada setiap nomor soal yang merujuk kepadanya (gabungkan di bagian atas sebelum kalimat pertanyaan). Jangan pernah memotong, meringkas, atau menghilangkan paragraf cerita/wacana.
 - Pada HTML Word, opsi warna merah (kunci-merah / color:#ff0000) adalah KUNCI JAWABAN.
 - Cocokkan kunci jawaban dari tabel bagian bawah (untuk Benar/Salah atau Menjodohkan).
 - Tipe: "pg" (kunci angka 0=A..4=E), "pg_kompleks" (kunci array angka misal [0,2]), "benar_salah" (kunci "Benar"/"Salah"), "menjodohkan" (opsi = daftar Kolom B, kunci = huruf/teks pasangan), "isian" (kunci teks).
