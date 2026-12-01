@@ -15,6 +15,29 @@ function parseCleanJSON(text) {
   return JSON.parse(cleaned);
 }
 
+// Ubah tag <sup> dan <sub> dari HTML Word menjadi karakter Unicode asli agar tidak diubah AI jadi ^
+function convertHtmlSupSubToUnicode(html) {
+  const supMap = {
+    "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴",
+    "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
+    "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾",
+    "n": "ⁿ", "i": "ⁱ"
+  };
+  const subMap = {
+    "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄",
+    "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
+    "+": "₊", "-": "₋", "=": "₌", "(": "₍", ")": "₎"
+  };
+
+  return String(html || "")
+    .replace(/<sup>(.*?)<\/sup>/gi, (_, inner) =>
+      inner.split("").map(ch => supMap[ch] || ch).join("")
+    )
+    .replace(/<sub>(.*?)<\/sub>/gi, (_, inner) =>
+      inner.split("").map(ch => subMap[ch] || ch).join("")
+    );
+}
+
 async function generateFast(genAI, parts) {
   const models = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"];
   let lastError = null;
@@ -63,7 +86,7 @@ export default async function handler(req, res) {
             "b => strong",
           ],
         });
-        extractedContent = result.value;
+        extractedContent = convertHtmlSupSubToUnicode(result.value);
       } else if (mimeType === "application/pdf" || (fileName && fileName.toLowerCase().endsWith(".pdf"))) {
         pdfPart = {
           inlineData: {
@@ -79,6 +102,7 @@ export default async function handler(req, res) {
     if (action === "parse_upload") {
       if (uploadCategory === "kisi_kisi") {
         const prompt = `Analisa kisi-kisi berikut dan deteksi mapel, kelas, serta semester.
+Salin teks dan simbol matematika/IPA persis seperti aslinya (jangan ubah simbol × menjadi x, ÷ menjadi /, atau pangkat Unicode menjadi ^).
 Kembalikan HANYA JSON valid:
 {
   "mapel": "Nama Mata Pelajaran",
@@ -107,6 +131,7 @@ ${extractedContent}`;
       if (uploadCategory === "soal_tetap") {
         const prompt = `Ekstrak seluruh soal & kunci jawaban dari dokumen berikut ke JSON.
 Aturan:
+- WAJIB salin teks pertanyaan dan opsi persis apa adanya sesuai dokumen asli. JANGAN mengganti simbol (misal: jangan ubah × menjadi x, ÷ menjadi /, atau pangkat ² ³ ⁴ menjadi ^2 ^3 ^4, dan jangan menambahkan format LaTeX $...$ jika di dokumen tidak ada).
 - Pada HTML Word, opsi warna merah (kunci-merah / color:#ff0000) adalah KUNCI JAWABAN.
 - Cocokkan kunci jawaban dari tabel bagian bawah (untuk Benar/Salah atau Menjodohkan).
 - Tipe: "pg" (kunci angka 0=A..4=E), "pg_kompleks" (kunci array angka misal [0,2]), "benar_salah" (kunci "Benar"/"Salah"), "menjodohkan" (opsi = daftar Kolom B, kunci = huruf/teks pasangan), "isian" (kunci teks).
@@ -139,7 +164,7 @@ ${extractedContent}`;
     }
 
     if (action === "generate_from_kisi") {
-      const prompt = `Buat paket soal baru variatif dari kisi-kisi berikut sesuai jenjang kelasnya. Jika butuh gambar, isi field "svg" dengan SVG sederhana (max 280x160px), jika tidak isi "".
+      const prompt = `Buat paket soal baru variatif dari kisi-kisi berikut sesuai jenjang kelasnya. Gunakan simbol Unicode yang rapi (×, ÷, ², ³, √, °, dll.) dan hindari penulisan ^ jika bisa memakai Unicode. Jika butuh gambar, isi field "svg" dengan SVG sederhana (max 280x160px), jika tidak isi "".
 Format JSON:
 {
   "soal": [
