@@ -1525,24 +1525,7 @@
         </p>
       `;
 
-      const printActionsEl = document.getElementById("assessmentModalPrintActions");
-      if (item.tipe === "kisi_kisi") {
-        printActionsEl.innerHTML = `
-          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
-            🖨 Cetak Daftar Kisi-Kisi
-          </button>
-        `;
-      } else {
-        printActionsEl.innerHTML = `
-          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
-            🖨 Cetak Soal (Tanpa Kunci)
-          </button>
-          <button onclick="printAssessmentSheet(${idx}, true)" class="btn-eval text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
-            🖨 Cetak + Kunci & Pembahasan
-          </button>
-        `;
-      }
-const editBtnHtml = `
+      const editBtnHtml = `
         <button onclick="closeAssessmentPreviewModal(); openEditAssessmentModal(${idx});" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1.5">
           ✏️ Edit Paket
         </button>
@@ -1567,6 +1550,7 @@ const editBtnHtml = `
           </button>
         `;
       }
+
       const modalBodyEl = document.getElementById("assessmentModalBody");
       modalBodyEl.innerHTML = items.map((q, i) => {
         if (item.tipe === "kisi_kisi") {
