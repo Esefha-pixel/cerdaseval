@@ -170,6 +170,61 @@
       return url;
     }
 
+    // ==================== UPLOAD & KOMPRESI GAMBAR SOAL (MAKS 150 KB) ====================
+    const MAX_RAW_IMAGE_MB = 2;
+    const MAX_COMPRESSED_KB = 150;
+
+    function compressImageToDataUrl(file, maxWidth = 720, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        if (file.size > MAX_RAW_IMAGE_MB * 1024 * 1024) {
+          return reject(new Error(`Ukuran file asli terlalu besar (maksimal ${MAX_RAW_IMAGE_MB} MB).`));
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+
+            let dataUrl = canvas.toDataURL("image/jpeg", quality);
+            if (dataUrl.length * 0.75 > MAX_COMPRESSED_KB * 1024) {
+              dataUrl = canvas.toDataURL("image/jpeg", 0.52);
+            }
+            const finalKB = Math.round((dataUrl.length * 0.75) / 1024);
+            if (finalKB > MAX_COMPRESSED_KB) {
+              return reject(new Error(`Gambar setelah dikompres masih ${finalKB} KB (batas ${MAX_COMPRESSED_KB} KB). Gunakan gambar yang lebih sederhana.`));
+            }
+            resolve(dataUrl);
+          };
+          img.onerror = () => reject(new Error("File bukan gambar yang valid."));
+          img.src = e.target.result;
+        };
+        reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    window.uploadDraftQuestionImage = async (idx, input) => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        draftParsedData.soal[idx].image_url = dataUrl;
+        renderDraftPreviewEditor();
+      } catch (err) {
+        alert(err.message);
+        input.value = "";
+      }
+    };
+
     // ==================== HELPER SIMBOL UNICODE & RUMUS (SEMUA MAPEL) ====================
     function escapeMathSafeHtml(str) {
       return String(str ?? "")
@@ -1316,6 +1371,24 @@
             <div id="generatedKisiBody" class="p-5 overflow-y-auto text-xs"></div>
           </div>
         </div>
+
+        <!-- MODAL EDIT PAKET SOAL -->
+        <div id="editAssessmentModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200">
+            <div class="p-5 border-b border-slate-200 flex items-center justify-between">
+              <div>
+                <h3 class="font-extrabold text-base text-slate-800">✏️ Edit Paket Soal / Kisi-Kisi</h3>
+                <p class="text-xs text-slate-500">Perbaiki teks soal, opsi jawaban, kunci, pembahasan, atau upload gambar (maks 150 KB/gambar).</p>
+              </div>
+              <button onclick="closeEditAssessmentModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
+            </div>
+            <div id="editAssessmentBody" class="p-5 overflow-y-auto space-y-4 text-xs"></div>
+            <div class="p-4 border-t border-slate-200 flex justify-end gap-2 bg-slate-50 rounded-b-2xl">
+              <button onclick="closeEditAssessmentModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-white">Batal</button>
+              <button id="btnSaveEditedAssessment" onclick="saveEditedAssessment()" class="btn-eval text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm">✓ Simpan Perubahan</button>
+            </div>
+          </div>
+        </div>
       `;
 
       applyAssessmentsFilter();
@@ -1393,6 +1466,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
             <button onclick="openAssessmentPreviewModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
+            <button onclick="openEditAssessmentModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100">✏️ Edit</button>
             <button onclick="openSetTimerModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100">⏱️ Atur Timer</button>
             ${item.tipe === 'soal_tetap' ? `
               <button onclick="generateKisiFromAssessment(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
@@ -1521,6 +1595,164 @@
     };
 
     window.closeAssessmentPreviewModal = () => document.getElementById("assessmentPreviewModal").classList.add("hidden");
+
+    // ==================== EDIT PAKET SOAL TERPUBLISH ====================
+    window.openEditAssessmentModal = (idx) => {
+      const source = (window._cachedAssessments || [])[idx];
+      if (!source) return;
+      window._editingAssessment = JSON.parse(JSON.stringify(source));
+      renderEditAssessmentBody();
+      document.getElementById("editAssessmentModal").classList.remove("hidden");
+    };
+
+    window.closeEditAssessmentModal = () => {
+      document.getElementById("editAssessmentModal").classList.add("hidden");
+      window._editingAssessment = null;
+    };
+
+    function renderEditAssessmentBody() {
+      const data = window._editingAssessment;
+      if (!data) return;
+      const items = data.items || [];
+      const isKisi = data.tipe === "kisi_kisi";
+
+      document.getElementById("editAssessmentBody").innerHTML = `
+        <div class="grid sm:grid-cols-3 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+            <input value="${(data.mapel || '').replace(/"/g, '&quot;')}" oninput="window._editingAssessment.mapel = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white font-semibold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Kelas / Jenjang</label>
+            <input value="${(data.kelas || '').replace(/"/g, '&quot;')}" oninput="window._editingAssessment.kelas = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Akses (Opsional)</label>
+            <input value="${(data.pin_akses || '').replace(/"/g, '&quot;')}" oninput="window._editingAssessment.pin_akses = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white" />
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          ${items.map((it, i) => {
+            if (isKisi) {
+              return `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
+                  <div class="flex justify-between items-center">
+                    <span class="font-bold text-blue-800">Indikator No. ${i + 1} (${formatTipeLabel(it.tipe)})</span>
+                    <button type="button" onclick="removeEditItem(${i})" class="text-red-500 hover:underline font-semibold">Hapus</button>
+                  </div>
+                  <textarea rows="2" onchange="window._editingAssessment.items[${i}].indikator = this.value" class="w-full px-2.5 py-1.5 border rounded-lg">${it.indikator || ''}</textarea>
+                </div>
+              `;
+            }
+
+            const imgSrc = normalizeImageUrl(it.image_url);
+            return `
+              <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5">
+                <div class="flex justify-between items-center">
+                  <span class="font-bold text-blue-800">Soal No. ${i + 1} (${formatTipeLabel(it.tipe)})</span>
+                  <button type="button" onclick="removeEditItem(${i})" class="text-red-500 hover:underline font-semibold">Hapus Soal</button>
+                </div>
+
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-500 mb-1">Pertanyaan</label>
+                  <textarea rows="2" onchange="window._editingAssessment.items[${i}].pertanyaan = this.value" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-slate-600">🖼️ Gambar:</span>
+                  <input onchange="updateEditImage(${i}, this.value)" value="${(it.image_url || '').startsWith('data:') ? '' : (it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel URL gambar..." class="flex-1 min-w-[180px] px-2.5 py-1 border rounded-lg bg-slate-50" />
+                  <label class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold cursor-pointer">
+                    📤 Upload Gambar
+                    <input type="file" accept="image/*" onchange="uploadEditQuestionImage(${i}, this)" class="hidden" />
+                  </label>
+                  ${imgSrc ? `<button type="button" onclick="updateEditImage(${i}, '')" class="text-red-500 hover:underline font-semibold">Hapus Gambar</button>` : ''}
+                </div>
+                ${imgSrc ? `<div><img src="${imgSrc}" class="max-h-36 rounded-lg border border-slate-200 object-contain" /></div>` : ''}
+
+                ${Array.isArray(it.opsi) && it.opsi.length > 0 ? `
+                  <div>
+                    <label class="block text-[11px] font-bold text-slate-500 mb-1">Opsi Jawaban</label>
+                    <div class="grid sm:grid-cols-2 gap-1.5">
+                      ${it.opsi.map((opt, oIdx) => `
+                        <input value="${String(opt || '').replace(/"/g, '&quot;')}" onchange="window._editingAssessment.items[${i}].opsi[${oIdx}] = this.value" class="px-2.5 py-1 border rounded-lg bg-slate-50" />
+                      `).join("")}
+                    </div>
+                  </div>
+                ` : ''}
+
+                <div class="grid sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-bold text-emerald-700 mb-1">Kunci Jawaban (PG: 0=A, 1=B, 2=C, 3=D)</label>
+                    <input value='${typeof it.kunci === 'object' ? JSON.stringify(it.kunci) : (it.kunci ?? '')}' onchange="updateEditKey(${i}, this.value)" class="w-full px-2.5 py-1 border rounded-lg bg-emerald-50 font-bold text-emerald-900" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-bold text-blue-700 mb-1">Pembahasan (Opsional)</label>
+                    <input value="${(it.pembahasan || '').replace(/"/g, '&quot;')}" onchange="window._editingAssessment.items[${i}].pembahasan = this.value" class="w-full px-2.5 py-1 border rounded-lg bg-blue-50/50" />
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    window.removeEditItem = (i) => {
+      if (!confirm("Hapus butir ini?")) return;
+      window._editingAssessment.items.splice(i, 1);
+      renderEditAssessmentBody();
+    };
+
+    window.updateEditImage = (i, val) => {
+      window._editingAssessment.items[i].image_url = normalizeImageUrl(val);
+      renderEditAssessmentBody();
+    };
+
+    window.uploadEditQuestionImage = async (i, input) => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageToDataUrl(file);
+        window._editingAssessment.items[i].image_url = dataUrl;
+        renderEditAssessmentBody();
+      } catch (err) {
+        alert(err.message);
+        input.value = "";
+      }
+    };
+
+    window.updateEditKey = (i, val) => {
+      try {
+        window._editingAssessment.items[i].kunci = JSON.parse(val);
+      } catch {
+        window._editingAssessment.items[i].kunci = val;
+      }
+    };
+
+    window.saveEditedAssessment = async () => {
+      const data = window._editingAssessment;
+      if (!data || !data.id) return;
+      const btn = document.getElementById("btnSaveEditedAssessment");
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      try {
+        await updateDoc(doc(db, "assessments", data.id), {
+          mapel: (data.mapel || "").trim() || "Mata Pelajaran",
+          kelas: (data.kelas || "").trim(),
+          pin_akses: (data.pin_akses || "").trim(),
+          items: data.items || []
+        });
+        closeEditAssessmentModal();
+        alert("Perubahan paket soal berhasil disimpan!");
+        renderAdminAssessments();
+      } catch (err) {
+        alert("Gagal menyimpan perubahan: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✓ Simpan Perubahan";
+      }
+    };
 
     // ==================== CETAK NASKAH SOAL (DENGAN / TANPA KUNCI & PEMBAHASAN) ====================
     window.printAssessmentSheet = (idx, withAnswerKey = false) => {
@@ -2190,8 +2422,13 @@
                 ` : `
                   <textarea onfocus="window._lastFocusedMathInput = this" onchange="updateDraftField(${idx}, 'pertanyaan', this.value)" rows="2" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-slate-600">🖼️ URL Gambar (Opsional):</span>
-                    <input onchange="updateDraftImage(${idx}, this.value)" value="${(it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel link gambar / Google Drive (Pastikan akses 'Siapa saja yang memiliki link')" class="flex-1 min-w-[220px] px-2.5 py-1 border rounded-lg bg-slate-50" />
+                    <span class="font-bold text-slate-600">🖼️ Gambar (Opsional):</span>
+                    <input onchange="updateDraftImage(${idx}, this.value)" value="${(it.image_url || '').startsWith('data:') ? '' : (it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel URL gambar / Google Drive..." class="flex-1 min-w-[200px] px-2.5 py-1 border rounded-lg bg-slate-50" />
+                    <label class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold cursor-pointer">
+                      📤 Upload Gambar
+                      <input type="file" accept="image/*" onchange="uploadDraftQuestionImage(${idx}, this)" class="hidden" />
+                    </label>
+                    ${previewImg ? `<button type="button" onclick="updateDraftImage(${idx}, '')" class="text-red-500 hover:underline font-semibold">Hapus Gambar</button>` : ''}
                   </div>
                   ${previewImg ? `<div class="pt-1"><img src="${previewImg}" alt="Pratinjau Gambar ${idx + 1}" class="max-h-36 rounded-lg border border-slate-200 object-contain" onerror="this.alt='⚠️ Link gambar tidak dapat dimuat (pastikan link publik)'" /></div>` : ''}
                   <div class="flex items-center gap-2">
