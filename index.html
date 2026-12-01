@@ -117,7 +117,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBIZRsCQUBBiCQrySgN6zk2rJWdj5b_sqA",
@@ -150,6 +150,35 @@
     let adminTab = "assessments";
     let isQuizInProgress = false;
     let quizCountdownTimer = null;
+    let quizDocUnsubscribe = null;
+
+    function stopQuizRealtimeListener() {
+      if (quizDocUnsubscribe) {
+        quizDocUnsubscribe();
+        quizDocUnsubscribe = null;
+      }
+    }
+
+    function startQuizRealtimeListener(assessmentId) {
+      stopQuizRealtimeListener();
+      if (!assessmentId) return;
+
+      quizDocUnsubscribe = onSnapshot(doc(db, "assessments", assessmentId), (snap) => {
+        if (!isQuizInProgress || !snap.exists()) return;
+        const latest = snap.data();
+
+        // Jika timer baru ditambahkan atau diubah oleh guru
+        if ((latest.end_time || "") !== (currentQuiz.end_time || "")) {
+          currentQuiz.end_time = latest.end_time || "";
+          renderHeader();
+          if (currentQuiz.end_time) {
+            startQuizCountdown(currentQuiz.end_time);
+          } else {
+            stopQuizCountdown();
+          }
+        }
+      });
+    }
 
     // ==================== HELPER NORMALISASI & URL GAMBAR ====================
     function normalizeIdentity(str) {
@@ -568,6 +597,7 @@
     window.goHome = () => {
       if (isQuizInProgress && !confirm("Pengerjaan masih berlangsung. Yakin kembali ke halaman awal?")) return;
       stopQuizCountdown();
+      stopQuizRealtimeListener();
       isQuizInProgress = false;
       renderHeader();
       document.getElementById("stickyQuizBar").classList.add("hidden");
@@ -851,6 +881,7 @@
         stopQuizCountdown();
       }
       typesetMath(main);
+      startQuizRealtimeListener(currentQuiz.id);
     }
 
     function formatTipeLabel(tipe) {
@@ -956,6 +987,7 @@
           const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, studentInfo.nama, studentInfo.kelas);
           if (alreadyInDb) {
             stopQuizCountdown();
+            stopQuizRealtimeListener();
             clearQuizDraft(currentQuiz.id);
             isQuizInProgress = false;
             renderHeader();
@@ -1062,6 +1094,7 @@
         });
 
         stopQuizCountdown();
+        stopQuizRealtimeListener();
         clearQuizDraft(currentQuiz.id);
         isQuizInProgress = false;
         renderHeader();
