@@ -769,7 +769,7 @@
         renderQuizQuestions(false);
       } catch (err) {
         progress.stop();
-        main.innerHTML = `<div class="bg-red-50 text-red-700 p-6 rounded-2xl max-w-lg mx-auto">Terjadi kesalahan: ${err.message}</div>`;
+        main.innerHTML = `<div class="bg-red-50 text-red-700 p-6 rounded-2xl max-w-lg mx-auto text-sm font-semibold">${formatFriendlyAiError(err)}</div>`;
       }
     };
 
@@ -2064,7 +2064,7 @@
         renderGeneratedKisiPreview();
       } catch (err) {
         progress.stop();
-        body.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold">Gagal menyusun kisi-kisi: ${err.message}</div>`;
+        body.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 font-semibold">${formatFriendlyAiError(err)}</div>`;
       }
     };
 
@@ -2291,6 +2291,17 @@
       };
     }
 
+    function formatFriendlyAiError(err) {
+      const msg = String(err?.message || err || "");
+      if (msg.includes("429") || msg.toLowerCase().includes("quota") || msg.toLowerCase().includes("rate-limit") || msg.toLowerCase().includes("resource_exhausted")) {
+        return "Antrean AI sedang penuh atau dokumen terlalu padat. Silakan tunggu sekitar 1 menit lalu coba lagi. Jika masih gagal, coba tempel teksnya langsung atau pecah dokumen menjadi 2 bagian.";
+      }
+      if (msg.toLowerCase().includes("failed to fetch") || msg.toLowerCase().includes("network")) {
+        return "Koneksi internet terputus atau tidak stabil. Periksa jaringan Anda lalu coba lagi.";
+      }
+      return "Sistem AI sedang mengalami gangguan sementara. Silakan coba beberapa saat lagi.";
+    }
+
     window.processUploadWithAI = async () => {
       const agreed = document.getElementById("agreeCopyrightCheck").checked;
       if (!agreed) {
@@ -2342,7 +2353,7 @@
         renderDraftPreviewEditor();
       } catch (err) {
         progress.stop();
-        previewArea.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">Gagal analisa AI: ${err.message}</div>`;
+        previewArea.innerHTML = `<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">${formatFriendlyAiError(err)}</div>`;
       } finally {
         btn.disabled = false;
         btn.classList.remove("opacity-60", "cursor-not-allowed");
