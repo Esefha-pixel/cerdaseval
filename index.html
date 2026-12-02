@@ -1053,11 +1053,16 @@
         } else if (q.tipe === "benar_salah") {
           isCorrect = String(ans || "").toLowerCase() === String(q.kunci || "").toLowerCase();
           earned = isCorrect ? maxPerQuestion : 0;
-        } else if (q.tipe === "menjodohkan") {
-          const k = String(q.kunci || "").trim().toUpperCase();
-          const a = String(ans || "").trim().toUpperCase();
-          isCorrect = a === k || a.startsWith(k + " ");
-          earned = isCorrect ? maxPerQuestion : 0;
+       } else if (q.tipe === "menjodohkan") {
+  const extractLetter = (str) => {
+    const m = String(str || "").trim().toUpperCase().match(/^([A-Z])(?:\b|\s*[\.\-\)])/);
+    return m ? m[1] : String(str || "").trim().toUpperCase();
+  };
+  const k = extractLetter(q.kunci);
+  const a = extractLetter(ans);
+  isCorrect = Boolean(a) && a === k;
+  earned = isCorrect ? maxPerQuestion : 0;
+}
         } else {
           const a = String(ans || "").trim().toLowerCase();
           const k = String(q.kunci || "").trim().toLowerCase();
