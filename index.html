@@ -1053,7 +1053,7 @@
         } else if (q.tipe === "benar_salah") {
           isCorrect = String(ans || "").toLowerCase() === String(q.kunci || "").toLowerCase();
           earned = isCorrect ? maxPerQuestion : 0;
-       } else if (q.tipe === "menjodohkan") {
+        } else if (q.tipe === "menjodohkan") {
           const extractLetter = (str) => {
             const m = String(str || "").trim().toUpperCase().match(/^([A-Z])(?:\b|\s*[\.\-\)])/);
             return m ? m[1] : String(str || "").trim().toUpperCase();
@@ -1306,14 +1306,24 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
           <h2 class="font-bold text-base text-slate-800 mb-3">+ Upload Kisi-Kisi atau Soal Siap Pakai</h2>
           <div class="grid sm:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">Kategori Upload</label>
-              <select id="uploadCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-                <option value="kisi_kisi">1. Upload Kisi-Kisi (AI Generate Soal Otomatis + Tombol Reset)</option>
-                <option value="soal_tetap">2. Upload Soal Siap Dikerjakan (Dengan Kunci Jawaban, Tanpa Reset)</option>
-              </select>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-600 mb-2">Pilih Kategori Upload (Wajib Pilih Salah Satu) *</label>
+              <input type="hidden" id="uploadCategory" value="" />
+              <div class="grid sm:grid-cols-2 gap-3">
+                <button type="button" id="cardCatSoal" onclick="selectUploadCategory('soal_tetap')"
+                  class="text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-emerald-400 bg-white transition">
+                  <div class="font-bold text-sm text-slate-800">📄 Soal Siap Dikerjakan</div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">Naskah soal + kunci jawaban langsung dipakai ujian (tanpa tombol reset).</p>
+                </button>
+
+                <button type="button" id="cardCatKisi" onclick="selectUploadCategory('kisi_kisi')"
+                  class="text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-amber-400 bg-white transition">
+                  <div class="font-bold text-sm text-slate-800">✨ Kisi-Kisi (Generate AI)</div>
+                  <p class="text-[11px] text-slate-500 mt-0.5">AI membuat variasi soal baru otomatis + tersedia tombol reset latihan.</p>
+                </button>
+              </div>
             </div>
-            <div>
+            <div class="sm:col-span-2">
               <label class="block text-xs font-bold text-slate-600 mb-1">Pilih File (.docx / .pdf)</label>
               <input id="uploadFile" type="file" accept=".docx,.pdf,.txt" onchange="validateSelectedUploadFile(this)" class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
               <p class="text-[11px] text-slate-500 mt-1">Maksimal <strong>3 MB</strong>. Jika berisi banyak gambar resolusi tinggi, kompres gambar di Word/PDF terlebih dahulu.</p>
@@ -2339,13 +2349,31 @@
       return "Sistem AI sedang mengalami gangguan sementara. Silakan coba beberapa saat lagi.";
     }
 
+    window.selectUploadCategory = (val) => {
+      document.getElementById("uploadCategory").value = val;
+      const cSoal = document.getElementById("cardCatSoal");
+      const cKisi = document.getElementById("cardCatKisi");
+
+      cSoal.className = val === "soal_tetap"
+        ? "text-left p-3.5 rounded-xl border-2 border-emerald-600 bg-emerald-50/70 transition ring-2 ring-emerald-200"
+        : "text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-emerald-400 bg-white transition opacity-70";
+
+      cKisi.className = val === "kisi_kisi"
+        ? "text-left p-3.5 rounded-xl border-2 border-amber-500 bg-amber-50/70 transition ring-2 ring-amber-200"
+        : "text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-amber-400 bg-white transition opacity-70";
+    };
+
     window.processUploadWithAI = async () => {
+      const cat = document.getElementById("uploadCategory").value;
+      if (!cat) {
+        return alert("Harap klik salah satu kartu kategori terlebih dahulu (Soal Siap Dikerjakan atau Kisi-Kisi)!");
+      }
+
       const agreed = document.getElementById("agreeCopyrightCheck").checked;
       if (!agreed) {
         return alert("Harap centang pernyataan tanggung jawab hak dan izin penggunaan materi terlebih dahulu sebelum melanjutkan upload.");
       }
 
-      const cat = document.getElementById("uploadCategory").value;
       const fileInput = document.getElementById("uploadFile");
       const rawText = document.getElementById("uploadRawText").value.trim();
       const btn = document.getElementById("btnProcessUpload");
