@@ -117,7 +117,7 @@
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, updateDoc, deleteDoc, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBIZRsCQUBBiCQrySgN6zk2rJWdj5b_sqA",
@@ -289,15 +289,16 @@
       el.dispatchEvent(new Event("change"));
     };
 
+    function getSubmissionDocId(assessmentId, nama, kelas) {
+      const safeName = normalizeIdentity(nama).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      const safeClass = normalizeIdentity(kelas).replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      return `${assessmentId}__${safeName}__${safeClass}`;
+    }
+
     async function hasAlreadySubmittedInFirestore(assessmentId, nama, kelas) {
-      const normName = normalizeIdentity(nama);
-      const normClass = normalizeIdentity(kelas);
-      const q = query(collection(db, "submissions"), where("assessment_id", "==", assessmentId));
-      const snap = await getDocs(q);
-      return snap.docs.some(d => {
-        const data = d.data();
-        return normalizeIdentity(data.nama_siswa) === normName && normalizeIdentity(data.kelas_siswa) === normClass;
-      });
+      const docId = getSubmissionDocId(assessmentId, nama, kelas);
+      const snap = await getDoc(doc(db, "submissions", docId));
+      return snap.exists();
     }
 
     // ==================== DETEKSI KONEKSI & AUTO-SAVE DRAFT ====================
@@ -1074,6 +1075,11 @@
           const a = extractLetter(ans);
           isCorrect = Boolean(a) && a === k;
           earned = isCorrect ? maxPerQuestion : 0;
+        } else if (q.tipe === "isian") {
+          const normAns = String(ans ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+          const normKey = String(q.kunci ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+          isCorrect = Boolean(normAns) && normAns === normKey;
+          earned = isCorrect ? maxPerQuestion : 0;
         }
         totalPoint += earned;
         detailJawaban.push({
@@ -1089,7 +1095,7 @@
       const finalScore = Math.round(totalPoint * 10) / 10;
 
       try {
-        await addDoc(collection(db, "submissions"), {
+        const submissionPayload = {
           assessment_id: currentQuiz.id,
           mapel: currentQuiz.mapel,
           kelas_soal: currentQuiz.kelas || "",
@@ -1101,7 +1107,14 @@
           skor: finalScore,
           detail: detailJawaban,
           submitted_at: new Date().toISOString()
-        });
+        };
+
+        if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
+          const docId = getSubmissionDocId(currentQuiz.id, studentInfo.nama, studentInfo.kelas);
+          await setDoc(doc(db, "submissions", docId), submissionPayload);
+        } else {
+          await addDoc(collection(db, "submissions"), submissionPayload);
+        }
 
         stopQuizCountdown();
         stopQuizRealtimeListener();
