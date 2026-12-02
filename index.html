@@ -1054,20 +1054,26 @@
           isCorrect = String(ans || "").toLowerCase() === String(q.kunci || "").toLowerCase();
           earned = isCorrect ? maxPerQuestion : 0;
         } else if (q.tipe === "menjodohkan") {
+          const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
           const extractLetter = (str) => {
-            const m = String(str || "").trim().toUpperCase().match(/^([A-Z])(?:\b|\s*[\.\-\)])/);
-            return m ? m[1] : String(str || "").trim().toUpperCase();
+            const s = String(str ?? "").trim();
+            if (/^\d+$/.test(s)) return letters[Number(s)] || s;
+            const m = s.toUpperCase().match(/^([A-Z])(?:\b|\s*[\.\-\)])/);
+            if (m) return m[1];
+            if (Array.isArray(q.opsi)) {
+              const norm = s.toLowerCase();
+              const idx = q.opsi.findIndex(o => {
+                const clean = String(o).replace(/^[A-Z]\s*[\.\-\)]\s*/i, "").trim().toLowerCase();
+                return clean === norm || String(o).trim().toLowerCase() === norm;
+              });
+              if (idx > -1) return letters[idx] || String(idx + 1);
+            }
+            return s.toUpperCase();
           };
           const k = extractLetter(q.kunci);
           const a = extractLetter(ans);
           isCorrect = Boolean(a) && a === k;
           earned = isCorrect ? maxPerQuestion : 0;
-        } else {
-          const a = String(ans || "").trim().toLowerCase();
-          const k = String(q.kunci || "").trim().toLowerCase();
-          isCorrect = a === k;
-          earned = isCorrect ? maxPerQuestion : 0;
-        }
 
         totalPoint += earned;
         detailJawaban.push({
