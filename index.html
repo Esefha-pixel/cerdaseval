@@ -30,8 +30,9 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- BANNER STATUS KONEKSI -->
-  <div id="networkBanner" class="hidden bg-red-600 text-white text-xs font-bold text-center py-2 px-4 sticky top-0 z-50">
-    ⚠️ Koneksi internet terputus. Jangan tutup halaman ini—jawabanmu tetap tersimpan otomatis di perangkat dan bisa dikirim saat sinyal kembali.
+  <div id="networkBanner" class="hidden bg-red-600 text-white text-xs font-bold text-center py-2 px-4 sticky top-0 z-50 flex items-center justify-center gap-1.5">
+    <span data-ce-icon="warning" data-class="w-4 h-4"></span>
+    <span>Koneksi internet terputus. Jangan tutup halaman ini—jawabanmu tetap tersimpan otomatis di perangkat dan bisa dikirim saat sinyal kembali.</span>
   </div>
 
   <!-- HEADER -->
@@ -59,10 +60,12 @@
       </div>
       <div class="flex items-center gap-2 sm:gap-3">
         <button id="btnResetQuiz" onclick="resetAndRegenerate()" class="hidden px-4 py-2.5 rounded-xl border-2 border-amber-500 text-amber-700 font-bold text-sm hover:bg-amber-50 transition flex items-center gap-1.5">
-          <span>↻</span> Reset & Soal Baru
+          <span data-ce-icon="refresh" data-class="w-4 h-4"></span>
+          <span>Reset & Soal Baru</span>
         </button>
         <button id="btnSubmitQuiz" onclick="submitQuiz()" class="btn-eval text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition flex items-center gap-1.5">
-          <span>✓</span> Koreksi & Selesai
+          <span data-ce-icon="check" data-class="w-4 h-4"></span>
+          <span>Koreksi & Selesai</span>
         </button>
       </div>
     </div>
@@ -72,8 +75,9 @@
   <footer class="bg-white border-t border-slate-200 py-4 text-xs text-slate-500">
     <div class="max-w-5xl mx-auto px-4 flex items-center justify-between">
       <span>CerdasEval • Built by <strong class="text-slate-700">esefha</strong></span>
-      <button id="btnAdminAccess" onclick="openLoginModal('sub')" class="text-slate-400 hover:text-blue-700 flex items-center gap-1 transition">
-        🔒 Admin
+      <button id="btnAdminAccess" onclick="openLoginModal('sub')" class="text-slate-400 hover:text-blue-700 flex items-center gap-1.5 transition">
+        <span data-ce-icon="lock" data-class="w-3.5 h-3.5"></span>
+        <span>Admin</span>
       </button>
     </div>
   </footer>
@@ -118,6 +122,40 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ==================== IKON DUOTONE BRAND KHAS CERDASEVAL ====================
+    const CE_ICONS = {
+      school: `<path d="M3 21h18M5 21V9l7-4 7 4v12" /><path d="M9 21v-6h6v6" fill="currentColor" fill-opacity="0.18" /><path d="M9 11h1M14 11h1" />`,
+      lock: `<rect x="5" y="11" width="14" height="10" rx="2" fill="currentColor" fill-opacity="0.18" /><path d="M8 11V7a4 4 0 1 1 8 0v4" />`,
+      check: `<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.18" /><path d="M8.5 12.5l2.5 2.5 4.5-5" />`,
+      refresh: `<circle cx="12" cy="12" r="8" fill="currentColor" fill-opacity="0.14" /><path d="M20 12a8 8 0 1 0-2.3 5.6M20 7v5h-5" />`,
+      eye: `<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" fill="currentColor" fill-opacity="0.15" /><circle cx="12" cy="12" r="2.5" />`,
+      timer: `<circle cx="12" cy="13" r="8" fill="currentColor" fill-opacity="0.18" /><path d="M12 9v4l2.5 2.5M9 3h6M12 3v2" />`,
+      clipboard: `<rect x="5" y="4" width="14" height="17" rx="2" fill="currentColor" fill-opacity="0.15" /><path d="M9 4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1H9V4zM9 11h6M9 15h4" />`,
+      link: `<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />`,
+      edit: `<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" fill="currentColor" fill-opacity="0.18" />`,
+      trash: `<path d="M5 7h14l-1 13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 7z" fill="currentColor" fill-opacity="0.18" /><path d="M3 7h18M9 7V4h6v3" />`,
+      key: `<circle cx="7.5" cy="15.5" r="4.5" fill="currentColor" fill-opacity="0.18" /><path d="M11 12l9-9M17 6l2 2M15 8l2 2" />`,
+      download: `<path d="M12 3v12m0 0l-4-4m4 4l4-4" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="currentColor" fill-opacity="0.15" />`,
+      print: `<rect x="6" y="14" width="12" height="7" rx="1" fill="currentColor" fill-opacity="0.18" /><path d="M6 9V4h12v5M4 14h16v-3a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3z" />`,
+      calendar: `<rect x="3" y="5" width="18" height="16" rx="2" fill="currentColor" fill-opacity="0.15" /><path d="M16 3v4M8 3v4M3 10h18" />`,
+      warning: `<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="currentColor" fill-opacity="0.18" /><path d="M12 9v4M12 17h.01" />`,
+      sparkles: `<path d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3z" fill="currentColor" fill-opacity="0.18" /><path d="M5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z" />`,
+      doc: `<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="currentColor" fill-opacity="0.15" /><path d="M14 2v6h6M8 13h8M8 17h6" />`,
+      image: `<rect x="3" y="4" width="18" height="16" rx="2" fill="currentColor" fill-opacity="0.15" /><circle cx="8.5" cy="9.5" r="1.5" /><path d="M21 15l-5-5L5 20" />`,
+      upload: `<path d="M12 15V3m0 0l-4 4m4-4l4 4" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" fill="currentColor" fill-opacity="0.15" />`
+    };
+
+    function ceIcon(name, extraClass = "w-4 h-4") {
+      const path = CE_ICONS[name] || "";
+      return `<svg class="inline-block shrink-0 ${extraClass}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
+    }
+
+    function hydrateStaticIcons() {
+      document.querySelectorAll("[data-ce-icon]").forEach(el => {
+        el.outerHTML = ceIcon(el.dataset.ceIcon, el.dataset.class || "w-4 h-4");
+      });
+    }
 
     const firebaseConfig = {
       apiKey: "AIzaSyBIZRsCQUBBiCQrySgN6zk2rJWdj5b_sqA",
@@ -336,7 +374,7 @@
         localStorage.setItem(getDraftKey(currentQuiz.id), JSON.stringify(payload));
         const badge = document.getElementById("autoSaveBadge");
         if (badge) {
-          badge.textContent = "✓ Tersimpan di perangkat";
+          badge.textContent = "Tersimpan di perangkat";
           setTimeout(() => {
             if (badge) badge.textContent = "● Tersimpan lokal";
           }, 1200);
@@ -390,6 +428,7 @@
 
     // INIT
     window.addEventListener("DOMContentLoaded", async () => {
+      hydrateStaticIcons();
       updateOnlineStatus();
       const savedSub = sessionStorage.getItem("cerdaseval_sub");
       if (savedSub) {
@@ -434,8 +473,8 @@
       if (currentUser) {
         box.innerHTML = `
           ${showQuizTimer ? `
-            <div class="flex items-center gap-1.5 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-              <span class="text-xs">⏱️</span>
+            <div class="flex items-center gap-1.5 bg-blue-50 px-3 py-1 rounded-full border border-blue-200 text-blue-700">
+              ${ceIcon('timer', 'w-3.5 h-3.5')}
               <span id="quizTimerBadge" class="font-mono font-extrabold text-xs sm:text-sm text-blue-800">--:--:--</span>
             </div>
           ` : ''}
@@ -447,8 +486,8 @@
         `;
       } else if (showQuizTimer) {
         box.innerHTML = `
-          <div class="flex items-center gap-1.5 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200 shadow-xs">
-            <span class="text-xs">⏱️</span>
+          <div class="flex items-center gap-1.5 bg-blue-50 px-3 py-1.5 rounded-full border border-blue-200 shadow-xs text-blue-700">
+            ${ceIcon('timer', 'w-3.5 h-3.5')}
             <span id="quizTimerBadge" class="font-mono font-extrabold text-xs sm:text-sm text-blue-800">--:--:--</span>
           </div>
         `;
@@ -497,7 +536,9 @@
         }
         document.getElementById("appMain").innerHTML = `
           <div class="max-w-md mx-auto mt-10 bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm">
-            <div class="text-3xl mb-3">🔒</div>
+            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto mb-3">
+              ${ceIcon('lock', 'w-6 h-6')}
+            </div>
             <h2 class="font-bold text-lg text-slate-800 mb-1">Paket Soal Tidak Tersedia</h2>
             <p class="text-xs text-slate-500 mb-5">Tautan soal sudah dinonaktifkan oleh pengajar atau tidak ditemukan.</p>
             <button onclick="goHome()" class="btn-primary text-white text-xs font-bold px-5 py-2.5 rounded-xl">Ke Halaman Utama</button>
@@ -530,7 +571,7 @@
           stopQuizCountdown();
           if (timerBadge) timerBadge.textContent = "00:00:00";
           if (stickyTimer) stickyTimer.textContent = "00:00:00";
-          alert("⏰ Waktu ujian telah habis! Jawabanmu akan dikirimkan secara otomatis sekarang.");
+          alert("Waktu ujian telah habis! Jawabanmu akan dikirimkan secara otomatis sekarang.");
           submitQuiz(true);
           return;
         }
@@ -632,15 +673,15 @@
 
           <div class="grid sm:grid-cols-3 gap-2.5 text-left text-xs mb-5">
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-              <div class="font-bold text-blue-900 mb-1">✨ Latihan Adaptif AI</div>
+              <div class="font-bold text-blue-900 mb-1 flex items-center gap-1.5">${ceIcon('sparkles', 'w-4 h-4 text-blue-700')} Latihan Adaptif AI</div>
               <p class="text-slate-500 leading-relaxed">Menyusun variasi soal baru secara dinamis sesuai kisi-kisi pembelajaran.</p>
             </div>
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-              <div class="font-bold text-emerald-700 mb-1">✓ Koreksi Otomatis</div>
+              <div class="font-bold text-emerald-700 mb-1 flex items-center gap-1.5">${ceIcon('check', 'w-4 h-4 text-emerald-600')} Koreksi Otomatis</div>
               <p class="text-slate-500 leading-relaxed">Mendukung beragam tipe soal mulai dari pilihan ganda hingga menjodohkan.</p>
             </div>
             <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-              <div class="font-bold text-slate-800 mb-1">🔒 Akses Terkendali</div>
+              <div class="font-bold text-slate-800 mb-1 flex items-center gap-1.5">${ceIcon('lock', 'w-4 h-4 text-slate-700')} Akses Terkendali</div>
               <p class="text-slate-500 leading-relaxed">Setiap paket ujian hanya dapat diakses melalui tautan resmi yang dibagikan pengajar.</p>
             </div>
           </div>
@@ -676,11 +717,11 @@
             <span class="text-xs text-slate-500 font-medium">${assessment.kelas || ''}</span>
           </div>
           <h1 class="text-2xl font-extrabold text-slate-800 mb-1">${assessment.mapel}</h1>
-          <p class="text-sm text-slate-500 mb-6">
-            ${assessment.semester ? assessment.semester + ' • ' : ''}Pengajar: <strong>${assessment.owner_name || assessment.owner_username}</strong>
-            ${assessment.owner_sekolah ? `<br><span class="text-xs text-slate-400">🏫 ${assessment.owner_sekolah}</span>` : ''}
-            ${assessment.end_time ? `<br><span class="text-xs font-semibold text-blue-700">⏱️ Ditutup otomatis: ${new Date(assessment.end_time).toLocaleString('id-ID')}</span>` : ''}
-          </p>
+          <div class="text-sm text-slate-500 mb-6 space-y-1">
+            <p>${assessment.semester ? assessment.semester + ' • ' : ''}Pengajar: <strong>${assessment.owner_name || assessment.owner_username}</strong></p>
+            ${assessment.owner_sekolah ? `<p class="text-xs text-slate-500 flex items-center gap-1.5">${ceIcon('school', 'w-3.5 h-3.5 text-blue-600')} <span>${assessment.owner_sekolah}</span></p>` : ''}
+            ${assessment.end_time ? `<p class="text-xs font-semibold text-blue-700 flex items-center gap-1.5">${ceIcon('timer', 'w-3.5 h-3.5')} <span>Ditutup otomatis: ${new Date(assessment.end_time).toLocaleString('id-ID')}</span></p>` : ''}
+          </div>
 
           <div class="space-y-4">
             <div>
@@ -820,8 +861,9 @@
 
       main.innerHTML = `
         ${isRestored ? `
-          <div class="mb-4 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
-            <span>✓ <strong>Sesi dipulihkan otomatis:</strong> Jawabanmu sebelum halaman terputus/refresh berhasil dimuat kembali.</span>
+          <div class="mb-4 p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center gap-2">
+            ${ceIcon('check', 'w-4 h-4 text-emerald-700')}
+            <span><strong>Sesi dipulihkan otomatis:</strong> Jawabanmu sebelum halaman terputus/refresh berhasil dimuat kembali.</span>
           </div>
         ` : ''}
 
@@ -874,7 +916,7 @@
       }
       const btnSubmit = document.getElementById("btnSubmitQuiz");
       btnSubmit.disabled = false;
-      btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
+      btnSubmit.innerHTML = `${ceIcon('check', 'w-4 h-4')} <span>Koreksi & Selesai</span>`;
       btnSubmit.classList.remove("hidden");
 
       renderHeader();
@@ -1002,7 +1044,7 @@
           }
         } catch (checkErr) {
           btnSubmit.disabled = false;
-          btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
+          btnSubmit.innerHTML = `${ceIcon('check', 'w-4 h-4')} <span>Koreksi & Selesai</span>`;
           return alert("Gagal memverifikasi status peserta ke server. Periksa koneksimu lalu coba tekan 'Koreksi & Selesai' lagi.");
         }
       }
@@ -1135,8 +1177,8 @@
 
         document.getElementById("appMain").innerHTML = `
           <div class="max-w-lg mx-auto bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center shadow-sm mt-8">
-            <div class="w-16 h-16 rounded-2xl btn-eval text-white flex items-center justify-center text-3xl mx-auto mb-5 shadow-md">
-              ✓
+            <div class="w-16 h-16 rounded-2xl btn-eval text-white flex items-center justify-center mx-auto mb-5 shadow-md">
+              ${ceIcon('check', 'w-8 h-8')}
             </div>
             <h1 class="text-2xl font-extrabold text-slate-800 mb-2">Terima Kasih, ${studentInfo.nama}!</h1>
             <p class="text-xs font-semibold text-blue-700 bg-blue-50 inline-block px-3 py-1 rounded-full mb-4">
@@ -1147,8 +1189,9 @@
             </p>
             <div class="border-t border-slate-100 pt-5 flex flex-col sm:flex-row gap-2.5 justify-center">
               ${currentQuiz.tipe === "kisi_kisi" ? `
-                <button onclick="generateDynamicQuestions()" class="btn-primary text-white text-xs font-bold px-5 py-3 rounded-xl shadow-sm">
-                  ↻ Latihan Lagi dengan Soal Baru
+                <button onclick="generateDynamicQuestions()" class="btn-primary text-white text-xs font-bold px-5 py-3 rounded-xl shadow-sm inline-flex items-center justify-center gap-1.5">
+                  ${ceIcon('refresh', 'w-4 h-4')}
+                  <span>Latihan Lagi dengan Soal Baru</span>
                 </button>
               ` : ''}
               <button onclick="goHome()" class="px-5 py-3 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold">
@@ -1159,7 +1202,7 @@
         `;
       } catch (err) {
         btnSubmit.disabled = false;
-        btnSubmit.innerHTML = `<span>✓</span> Koreksi & Selesai`;
+        btnSubmit.innerHTML = `${ceIcon('check', 'w-4 h-4')} <span>Koreksi & Selesai</span>`;
         alert("Gagal mengirim karena koneksi tidak stabil. Jawabanmu tetap tersimpan di perangkat—silakan klik 'Koreksi & Selesai' lagi setelah sinyal membaik.");
       }
     };
@@ -1253,15 +1296,16 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-800">Panel Pengelola CerdasEval</h1>
-            <p class="text-xs text-slate-500">
-              Login sebagai <strong>${currentUser.name}</strong> (${currentUser.role === 'super' ? 'Super Admin' : 'Sub-Admin'})
-              ${currentUser.sekolah ? ` • 🏫 <strong>${currentUser.sekolah}</strong>` : ''}
+            <p class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+              <span>Login sebagai <strong>${currentUser.name}</strong> (${currentUser.role === 'super' ? 'Super Admin' : 'Sub-Admin'})</span>
+              ${currentUser.sekolah ? `<span class="inline-flex items-center gap-1 text-blue-700 font-semibold">• ${ceIcon('school', 'w-3.5 h-3.5')} ${currentUser.sekolah}</span>` : ''}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${currentUser.role === 'sub' ? `
-              <button onclick="openChangePinModal()" class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs font-bold">
-                🔑 Ubah PIN
+              <button onclick="openChangePinModal()" class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs font-bold inline-flex items-center gap-1.5">
+                ${ceIcon('key', 'w-3.5 h-3.5')}
+                <span>Ubah PIN</span>
               </button>
             ` : ''}
             <div class="flex gap-2 bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold">
@@ -1333,13 +1377,13 @@
               <div class="grid sm:grid-cols-2 gap-3">
                 <button type="button" id="cardCatSoal" onclick="selectUploadCategory('soal_tetap')"
                   class="text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-emerald-400 bg-white transition">
-                  <div class="font-bold text-sm text-slate-800">📄 Soal Siap Dikerjakan</div>
+                  <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">${ceIcon('doc', 'w-4 h-4 text-emerald-600')} Soal Siap Dikerjakan</div>
                   <p class="text-[11px] text-slate-500 mt-0.5">Naskah soal + kunci jawaban langsung dipakai ujian (tanpa tombol reset).</p>
                 </button>
 
                 <button type="button" id="cardCatKisi" onclick="selectUploadCategory('kisi_kisi')"
                   class="text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-amber-400 bg-white transition">
-                  <div class="font-bold text-sm text-slate-800">✨ Kisi-Kisi (Generate AI)</div>
+                  <div class="font-bold text-sm text-slate-800 flex items-center gap-1.5">${ceIcon('sparkles', 'w-4 h-4 text-amber-600')} Kisi-Kisi (Generate AI)</div>
                   <p class="text-[11px] text-slate-500 mt-0.5">AI membuat variasi soal baru otomatis + tersedia tombol reset latihan.</p>
                 </button>
               </div>
@@ -1358,7 +1402,8 @@
           <!-- PERINGATAN HAK CIPTA & TANGGUNG JAWAB PENGUNGGAH -->
           <div class="mb-4 p-4 rounded-xl bg-amber-50/90 border border-amber-200 text-xs text-amber-950 space-y-2">
             <div class="font-extrabold flex items-center gap-1.5 text-amber-800">
-              <span>⚠️</span> Perhatian Sebelum Mengunggah Materi
+              ${ceIcon('warning', 'w-4 h-4')}
+              <span>Perhatian Sebelum Mengunggah Materi</span>
             </div>
             <p class="leading-relaxed">
               <strong>Pengunggah bertanggung jawab memastikan memiliki hak atau izin untuk menggunakan materi tersebut.</strong> Segala bentuk pelanggaran hak cipta, kepemilikan naskah soal, maupun kisi-kisi yang diunggah sepenuhnya menjadi tanggung jawab pengunggah dan <strong>bukan tanggung jawab pembuat aplikasi CerdasEval</strong>.
@@ -1431,7 +1476,7 @@
           <div class="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200">
             <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h3 class="font-extrabold text-base text-slate-800">📋 Generator Kisi-Kisi Otomatis AI</h3>
+                <h3 class="font-extrabold text-base text-slate-800 flex items-center gap-1.5">${ceIcon('clipboard', 'w-4 h-4 text-purple-700')} Generator Kisi-Kisi Otomatis AI</h3>
                 <p class="text-xs text-slate-500">Periksa atau sunting teks sebelum mengunduh ke format Excel (.xls)</p>
               </div>
               <div id="generatedKisiActions" class="flex items-center gap-2"></div>
@@ -1445,7 +1490,7 @@
           <div class="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200">
             <div class="p-5 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <h3 class="font-extrabold text-base text-slate-800">✏️ Edit Paket Soal / Kisi-Kisi</h3>
+                <h3 class="font-extrabold text-base text-slate-800 flex items-center gap-1.5">${ceIcon('edit', 'w-4 h-4 text-indigo-700')} Edit Paket Soal / Kisi-Kisi</h3>
                 <p class="text-xs text-slate-500">Perbaiki teks soal, opsi jawaban, kunci, pembahasan, atau upload gambar (maks 150 KB/gambar).</p>
               </div>
               <button onclick="closeEditAssessmentModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
@@ -1453,7 +1498,10 @@
             <div id="editAssessmentBody" class="p-5 overflow-y-auto space-y-4 text-xs"></div>
             <div class="p-4 border-t border-slate-200 flex justify-end gap-2 bg-slate-50 rounded-b-2xl">
               <button onclick="closeEditAssessmentModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-white">Batal</button>
-              <button id="btnSaveEditedAssessment" onclick="saveEditedAssessment()" class="btn-eval text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm">✓ Simpan Perubahan</button>
+              <button id="btnSaveEditedAssessment" onclick="saveEditedAssessment()" class="btn-eval text-white px-5 py-2 rounded-xl text-xs font-bold shadow-sm inline-flex items-center gap-1.5">
+                ${ceIcon('check', 'w-4 h-4')}
+                <span>Simpan Perubahan</span>
+              </button>
             </div>
           </div>
         </div>
@@ -1510,8 +1558,8 @@
         const hasEnd = Boolean(item.end_time);
         const isExpired = hasEnd && new Date() > new Date(item.end_time);
         const timerLabel = hasEnd
-          ? `⏱️ Batas: ${new Date(item.end_time).toLocaleString('id-ID')} ${isExpired ? '(Habis)' : '(Aktif)'}`
-          : '⏱️ Tanpa Timer';
+          ? `Batas: ${new Date(item.end_time).toLocaleString('id-ID')} ${isExpired ? '(Habis)' : '(Aktif)'}`
+          : 'Tanpa Timer';
 
         return `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -1523,26 +1571,26 @@
               <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                 ${item.tipe === 'kisi_kisi' ? 'Kisi-Kisi AI' : 'Soal Tetap'}
               </span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${isExpired ? 'bg-red-100 text-red-700' : hasEnd ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
-                ${timerLabel}
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full inline-flex items-center gap-1 ${isExpired ? 'bg-red-100 text-red-700' : hasEnd ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">
+                ${ceIcon('timer', 'w-3 h-3')} ${timerLabel}
               </span>
-              ${item.created_at ? `<span class="text-[11px] text-slate-400">📅 ${new Date(item.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>` : ''}
-              ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-500">Oleh: <strong>${item.owner_name || item.owner_username}</strong>${item.owner_sekolah ? ' (🏫 ' + item.owner_sekolah + ')' : ''}</span>` : ''}
+              ${item.created_at ? `<span class="text-[11px] text-slate-400 inline-flex items-center gap-1">${ceIcon('calendar', 'w-3 h-3')} ${new Date(item.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</span>` : ''}
+              ${currentUser.role === 'super' ? `<span class="text-[11px] text-slate-500 inline-flex items-center gap-1">Oleh: <strong>${item.owner_name || item.owner_username}</strong>${item.owner_sekolah ? ` (${ceIcon('school', 'w-3 h-3 text-blue-600')} ${item.owner_sekolah})` : ''}</span>` : ''}
             </div>
             <h4 class="font-bold text-slate-800">${item.mapel} <span class="font-normal text-xs text-slate-500">(${item.kelas || '-'})</span></h4>
             <p class="text-xs text-slate-500">${(item.items || []).length} butir • ${item.pin_akses ? 'PIN: ' + item.pin_akses : 'Tanpa PIN'}</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
-            <button onclick="openAssessmentPreviewModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">👁️ Lihat Isi</button>
-            <button onclick="openSetTimerModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100">⏱️ Atur Timer</button>
+            <button onclick="openAssessmentPreviewModal(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 inline-flex items-center gap-1.5">${ceIcon('eye', 'w-3.5 h-3.5')} Lihat Isi</button>
+            <button onclick="openSetTimerModal('${item.id}')" class="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 hover:bg-amber-100 inline-flex items-center gap-1.5">${ceIcon('timer', 'w-3.5 h-3.5')} Atur Timer</button>
             ${item.tipe === 'soal_tetap' ? `
-              <button onclick="generateKisiFromAssessment(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100">📋 Generate Kisi-Kisi</button>
+              <button onclick="generateKisiFromAssessment(${item._originalIdx})" class="px-3 py-1.5 rounded-lg bg-purple-50 text-purple-700 hover:bg-purple-100 inline-flex items-center gap-1.5">${ceIcon('clipboard', 'w-3.5 h-3.5')} Generate Kisi-Kisi</button>
             ` : ''}
-            <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">🔗 Salin Link</button>
+            <button onclick="copyDirectLink('${item.id}')" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 inline-flex items-center gap-1.5">${ceIcon('link', 'w-3.5 h-3.5')} Salin Link</button>
             <button onclick="toggleAssessmentActive('${item.id}', ${!item.aktif})" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50">
               ${item.aktif ? 'Sembunyikan' : 'Tayangkan'}
             </button>
-            <button onclick="deleteAssessment('${item.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50">Hapus</button>
+            <button onclick="deleteAssessment('${item.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50 inline-flex items-center gap-1">${ceIcon('trash', 'w-3.5 h-3.5')} Hapus</button>
           </div>
         </div>
       `;
@@ -1586,16 +1634,17 @@
 
       document.getElementById("assessmentModalHeader").innerHTML = `
         <h3 class="font-extrabold text-base text-slate-800">${item.mapel} <span class="font-normal text-slate-500">(${item.kelas || '-'})</span></h3>
-        <p class="text-xs text-slate-500">
-          ${item.tipe === 'kisi_kisi' ? 'Daftar Indikator Kisi-Kisi' : 'Naskah Soal & Kunci Jawaban'} • Total: <strong>${items.length} Butir</strong>
-          ${item.owner_sekolah ? ` • 🏫 ${item.owner_sekolah}` : ''}
-          ${item.pin_akses ? ` • PIN: <strong>${item.pin_akses}</strong>` : ''}
+        <p class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+          <span>${item.tipe === 'kisi_kisi' ? 'Daftar Indikator Kisi-Kisi' : 'Naskah Soal & Kunci Jawaban'} • Total: <strong>${items.length} Butir</strong></span>
+          ${item.owner_sekolah ? `<span class="inline-flex items-center gap-1">• ${ceIcon('school', 'w-3.5 h-3.5 text-blue-600')} ${item.owner_sekolah}</span>` : ''}
+          ${item.pin_akses ? `<span>• PIN: <strong>${item.pin_akses}</strong></span>` : ''}
         </p>
       `;
 
       const editBtnHtml = `
-        <button onclick="closeAssessmentPreviewModal(); openEditAssessmentModal(${idx});" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center gap-1.5">
-          ✏️ Edit Paket
+        <button onclick="closeAssessmentPreviewModal(); openEditAssessmentModal(${idx});" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold inline-flex items-center gap-1.5">
+          ${ceIcon('edit', 'w-3.5 h-3.5')}
+          <span>Edit Paket</span>
         </button>
       `;
 
@@ -1603,18 +1652,21 @@
       if (item.tipe === "kisi_kisi") {
         printActionsEl.innerHTML = `
           ${editBtnHtml}
-          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
-            🖨 Cetak Daftar Kisi-Kisi
+          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5">
+            ${ceIcon('print', 'w-3.5 h-3.5')}
+            <span>Cetak Daftar Kisi-Kisi</span>
           </button>
         `;
       } else {
         printActionsEl.innerHTML = `
           ${editBtnHtml}
-          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5">
-            🖨 Cetak Soal (Tanpa Kunci)
+          <button onclick="printAssessmentSheet(${idx}, false)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center gap-1.5">
+            ${ceIcon('print', 'w-3.5 h-3.5')}
+            <span>Cetak Soal (Tanpa Kunci)</span>
           </button>
-          <button onclick="printAssessmentSheet(${idx}, true)" class="btn-eval text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
-            🖨 Cetak + Kunci & Pembahasan
+          <button onclick="printAssessmentSheet(${idx}, true)" class="btn-eval text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm inline-flex items-center gap-1.5">
+            ${ceIcon('print', 'w-3.5 h-3.5')}
+            <span>Cetak + Kunci & Pembahasan</span>
           </button>
         `;
       }
@@ -1652,8 +1704,8 @@
               </div>
             ` : ''}
             <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">
-                ✓ Kunci Jawaban: ${escapeMathSafeHtml(formatAssessmentKeyDisplay(q))}
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold inline-flex items-center gap-1.5">
+                ${ceIcon('check', 'w-3.5 h-3.5')} Kunci Jawaban: ${escapeMathSafeHtml(formatAssessmentKeyDisplay(q))}
               </span>
             </div>
             ${q.pembahasan ? `
@@ -1735,10 +1787,10 @@
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-bold text-slate-600">🖼️ Gambar:</span>
+                  <span class="font-bold text-slate-600 inline-flex items-center gap-1">${ceIcon('image', 'w-3.5 h-3.5')} Gambar:</span>
                   <input onchange="updateEditImage(${i}, this.value)" value="${(it.image_url || '').startsWith('data:') ? '' : (it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel URL gambar..." class="flex-1 min-w-[180px] px-2.5 py-1 border rounded-lg bg-slate-50" />
-                  <label class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold cursor-pointer">
-                    📤 Upload Gambar
+                  <label class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold cursor-pointer inline-flex items-center gap-1">
+                    ${ceIcon('upload', 'w-3.5 h-3.5')} Upload Gambar
                     <input type="file" accept="image/*" onchange="uploadEditQuestionImage(${i}, this)" class="hidden" />
                   </label>
                   ${imgSrc ? `<button type="button" onclick="updateEditImage(${i}, '')" class="text-red-500 hover:underline font-semibold">Hapus Gambar</button>` : ''}
@@ -1825,7 +1877,7 @@
         alert("Gagal menyimpan perubahan: " + err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = "✓ Simpan Perubahan";
+        btn.innerHTML = `${ceIcon('check', 'w-4 h-4')} <span>Simpan Perubahan</span>`;
       }
     };
 
@@ -1892,7 +1944,7 @@
 
         const keyBlockHtml = withAnswerKey ? `
           <div class="key-box">
-            <div class="key-line"><strong>✓ Kunci Jawaban:</strong> ${esc(formatAssessmentKeyDisplay(q))}</div>
+            <div class="key-line"><strong>Kunci Jawaban:</strong> ${esc(formatAssessmentKeyDisplay(q))}</div>
             ${q.pembahasan ? `<div class="exp-line"><strong>Pembahasan:</strong> ${esc(q.pembahasan)}</div>` : ''}
           </div>
         ` : '';
@@ -2049,7 +2101,7 @@
         <body>
           <div class="print-toolbar">
             <span>Pratinjau Cetak: <strong>${esc(docTitle)}</strong> (${items.length} Butir)</span>
-            <button class="print-btn" onclick="window.print()">🖨 Cetak Sekarang / Simpan PDF</button>
+            <button class="print-btn" onclick="window.print()">Cetak Sekarang / Simpan PDF</button>
           </div>
 
           <div class="sheet-wrap">
@@ -2153,8 +2205,9 @@
       const isSuper = currentUser && currentUser.role === "super";
 
       document.getElementById("generatedKisiActions").innerHTML = `
-        <button onclick="downloadGeneratedKisiExcel()" class="btn-eval text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm">
-          ⬇ Download Excel (.xls)
+        <button onclick="downloadGeneratedKisiExcel()" class="btn-eval text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm inline-flex items-center gap-1.5">
+          ${ceIcon('download', 'w-4 h-4')}
+          <span>Download Excel (.xls)</span>
         </button>
         <button onclick="closeGeneratedKisiModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
       `;
@@ -2353,7 +2406,7 @@
           const stgTxt = document.getElementById("progStageText");
           if (fill) fill.style.width = "100%";
           if (pctTxt) pctTxt.textContent = "100%";
-          if (stgTxt) stgTxt.textContent = "✓ Selesai memproses!";
+          if (stgTxt) stgTxt.textContent = "Selesai memproses!";
         },
         stop: () => clearInterval(timer)
       };
@@ -2526,15 +2579,15 @@
                 ` : `
                   <textarea onfocus="window._lastFocusedMathInput = this" onchange="updateDraftField(${idx}, 'pertanyaan', this.value)" rows="2" class="w-full px-2.5 py-1.5 border rounded-lg">${it.pertanyaan || ''}</textarea>
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-bold text-slate-600">🖼️ Gambar (Opsional):</span>
+                    <span class="font-bold text-slate-600 inline-flex items-center gap-1">${ceIcon('image', 'w-3.5 h-3.5')} Gambar (Opsional):</span>
                     <input onchange="updateDraftImage(${idx}, this.value)" value="${(it.image_url || '').startsWith('data:') ? '' : (it.image_url || '').replace(/"/g, '&quot;')}" placeholder="Tempel URL gambar / Google Drive..." class="flex-1 min-w-[200px] px-2.5 py-1 border rounded-lg bg-slate-50" />
-                    <label class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold cursor-pointer">
-                      📤 Upload Gambar
+                    <label class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold cursor-pointer inline-flex items-center gap-1">
+                      ${ceIcon('upload', 'w-3.5 h-3.5')} Upload Gambar
                       <input type="file" accept="image/*" onchange="uploadDraftQuestionImage(${idx}, this)" class="hidden" />
                     </label>
                     ${previewImg ? `<button type="button" onclick="updateDraftImage(${idx}, '')" class="text-red-500 hover:underline font-semibold">Hapus Gambar</button>` : ''}
                   </div>
-                  ${previewImg ? `<div class="pt-1"><img src="${previewImg}" alt="Pratinjau Gambar ${idx + 1}" class="max-h-36 rounded-lg border border-slate-200 object-contain" onerror="this.alt='⚠️ Link gambar tidak dapat dimuat (pastikan link publik)'" /></div>` : ''}
+                  ${previewImg ? `<div class="pt-1"><img src="${previewImg}" alt="Pratinjau Gambar ${idx + 1}" class="max-h-36 rounded-lg border border-slate-200 object-contain" onerror="this.alt='Link gambar tidak dapat dimuat (pastikan link publik)'" /></div>` : ''}
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-emerald-700">Kunci Jawaban:</span>
                     <input onchange="updateDraftKey(${idx}, this.value)" value='${typeof it.kunci === 'object' ? JSON.stringify(it.kunci) : it.kunci}' class="px-2.5 py-1 border rounded-lg bg-emerald-50 font-bold text-emerald-900" />
@@ -2546,8 +2599,9 @@
             }).join("")}
           </div>
 
-          <button onclick="publishAssessment()" class="btn-eval text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md">
-            ✓ Simpan & Tayangkan Sekarang
+          <button onclick="publishAssessment()" class="btn-eval text-white font-bold text-sm px-6 py-3 rounded-xl shadow-md inline-flex items-center gap-1.5">
+            ${ceIcon('check', 'w-4 h-4')}
+            <span>Simpan & Tayangkan Sekarang</span>
           </button>
         </div>
       `;
@@ -2650,8 +2704,9 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 class="font-bold text-base text-slate-800">Rekap Nilai Peserta (<span id="scoreFilteredCount">${rows.length}</span> / ${rows.length} Data)</h2>
-            <button onclick="downloadCSVReport()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl">
-              ⬇ Download Excel / CSV Rapi
+            <button onclick="downloadCSVReport()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl inline-flex items-center gap-1.5">
+              ${ceIcon('download', 'w-4 h-4')}
+              <span>Download Excel / CSV Rapi</span>
             </button>
           </div>
 
@@ -2725,7 +2780,7 @@
             <div class="p-5 border-b border-slate-200 flex items-center justify-between">
               <div id="reportModalHeader"></div>
               <div class="flex items-center gap-2">
-                <button onclick="printStudentReport()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">🖨 Cetak / PDF</button>
+                <button onclick="printStudentReport()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5">${ceIcon('print', 'w-3.5 h-3.5')} Cetak / PDF</button>
                 <button onclick="closeStudentReportModal()" class="text-slate-400 hover:text-slate-700 text-2xl px-2">&times;</button>
               </div>
             </div>
@@ -2792,11 +2847,11 @@
           <td class="p-3">${r.mapel}</td>
           <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
           <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
-            <button onclick="openStudentReportModal(${r._originalIdx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold">
-              📄 Lihat Rincian
+            <button onclick="openStudentReportModal(${r._originalIdx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold inline-flex items-center gap-1">
+              ${ceIcon('doc', 'w-3.5 h-3.5')} Lihat Rincian
             </button>
-            <button onclick="deleteSubmission('${r.id}', '${(r.nama_siswa || '').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold">
-              🗑️ Hapus
+            <button onclick="deleteSubmission('${r.id}', '${(r.nama_siswa || '').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold inline-flex items-center gap-1">
+              ${ceIcon('trash', 'w-3.5 h-3.5')} Hapus
             </button>
           </td>
         </tr>
@@ -2839,7 +2894,7 @@
           <div class="flex items-center justify-between mb-1.5">
             <span class="font-extrabold text-slate-700">Soal No. ${d.no}</span>
             <span class="px-2 py-0.5 rounded-full font-bold ${d.benar ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
-              ${d.benar ? '✓ Benar' : '✗ Salah'}
+              ${d.benar ? 'Benar' : 'Salah'}
             </span>
           </div>
           <p class="text-slate-800 font-medium text-sm mb-2.5 leading-relaxed">${escapeMathSafeHtml(d.pertanyaan)}</p>
@@ -3050,7 +3105,7 @@
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="block text-[11px] font-bold text-slate-600">Username *</label>
-                <button type="button" onclick="rerollSubUsername()" class="text-[11px] font-bold text-blue-700 hover:underline">↻ Acak Ulang</button>
+                <button type="button" onclick="rerollSubUsername()" class="text-[11px] font-bold text-blue-700 hover:underline inline-flex items-center gap-1">${ceIcon('refresh', 'w-3 h-3')} Acak Ulang</button>
               </div>
               <input id="newSubUser" oninput="markManualSubUsername()" placeholder="otomatis dari nama lengkap" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
@@ -3084,9 +3139,10 @@
               return `
                 <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-100 hover:bg-slate-50/70">
                   <div>
-                    <p class="font-bold text-sm text-slate-800">
-                      ${u.nama_guru} <span class="text-xs font-normal text-slate-500">(@${u.username})</span>
-                      ${u.asal_sekolah ? `<span class="ml-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">🏫 ${u.asal_sekolah}</span>` : ''}
+                    <p class="font-bold text-sm text-slate-800 flex flex-wrap items-center gap-1.5">
+                      <span>${u.nama_guru}</span>
+                      <span class="text-xs font-normal text-slate-500">(@${u.username})</span>
+                      ${u.asal_sekolah ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 inline-flex items-center gap-1">${ceIcon('school', 'w-3 h-3')} ${u.asal_sekolah}</span>` : ''}
                     </p>
                     <p class="text-xs text-slate-500 mt-0.5">
                       PIN: <strong>${u.pin}</strong> • Masa Aktif: ${masaAktifLabel} • Status: 
@@ -3094,9 +3150,9 @@
                     </p>
                   </div>
                   <div class="flex flex-wrap gap-2 text-xs font-bold">
-                    <button onclick="editSubUser(${idx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100">✏️ Edit</button>
+                    <button onclick="editSubUser(${idx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 inline-flex items-center gap-1">${ceIcon('edit', 'w-3.5 h-3.5')} Edit</button>
                     <button onclick="toggleSubUser('${u.id}', ${!u.aktif})" class="px-3 py-1.5 rounded-lg border">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                    <button onclick="deleteSubUser('${u.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50">Hapus</button>
+                    <button onclick="deleteSubUser('${u.id}')" class="px-3 py-1.5 rounded-lg text-red-600 hover:bg-red-50 inline-flex items-center gap-1">${ceIcon('trash', 'w-3.5 h-3.5')} Hapus</button>
                   </div>
                 </div>
               `;
@@ -3116,7 +3172,7 @@
       const u = (window._cachedSubAdmins || [])[idx];
       if (!u) return;
       isSubUsernameManual = true;
-      document.getElementById("subFormTitle").textContent = `✏️ Edit Akun Sub-Admin: ${u.nama_guru}`;
+      document.getElementById("subFormTitle").innerHTML = `${ceIcon('edit', 'w-4 h-4 inline-block mr-1')} Edit Akun Sub-Admin: ${u.nama_guru}`;
       document.getElementById("editSubId").value = u.id;
       document.getElementById("newSubName").value = u.nama_guru;
       document.getElementById("newSubSchool").value = u.asal_sekolah || "";
