@@ -127,9 +127,9 @@
     import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // ==================== IKON SPRITE CUSTOM CERDASEVAL ====================
+   // ==================== IKON SPRITE CUSTOM CERDASEVAL ====================
     function ceIcon(name, extraClass = "w-4 h-4") {
-      return `<svg class="inline-block shrink-0 ${extraClass}" aria-hidden="true"><use href="ce-icons-sprite.svg#${name}"></use></svg>`;
+      return `<svg class="inline-block shrink-0 ${extraClass}" aria-hidden="true"><use href="ce-icons-sprite.svg#ce-${name}"></use></svg>`;
     }
 
     function hydrateStaticIcons() {
