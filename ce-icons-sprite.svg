@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+
+<defs>
+  <linearGradient id="main" x1="8%" y1="0%" x2="92%" y2="100%">
+    <stop offset="0%" stop-color="#28A5FF"/>
+    <stop offset="55%" stop-color="#2563EB"/>
+    <stop offset="100%" stop-color="#5846D8"/>
+  </linearGradient>
+  <linearGradient id="light" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#E7F5FF"/>
+    <stop offset="100%" stop-color="#C8E3FF"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#35D6C0"/>
+    <stop offset="100%" stop-color="#079B9B"/>
+  </linearGradient>
+  <linearGradient id="violet" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#B38BFF"/>
+    <stop offset="100%" stop-color="#7046D8"/>
+  </linearGradient>
+  <linearGradient id="amber" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FFD27A"/>
+    <stop offset="100%" stop-color="#F59E0B"/>
+  </linearGradient>
+  <linearGradient id="red" x1="0%" y1="0%" x2="100%" y2="100%">
+    <stop offset="0%" stop-color="#FF9A9A"/>
+    <stop offset="100%" stop-color="#E5484D"/>
+  </linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+    <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#1D4ED8" flood-opacity=".16"/>
+  </filter>
+</defs>
+
+<symbol id="ce-school" viewBox="0 0 64 64">
+<path d="M7 24 32 11l25 13-25 13L7 24Z" fill="url(#main)" filter="url(#shadow)"/>
+<path d="M18 30v10c8 7 20 7 28 0V30L32 37 18 30Z" fill="#8CCBFF"/>
+<path d="M55 25v17" stroke="#0EA5A4" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="55" cy="45" r="3.5" fill="url(#teal)"/>
+<path d="M22 43c6 5 14 6 20 2" stroke="#fff" stroke-width="2" opacity=".8" fill="none" stroke-linecap="round"/>
+</symbol><symbol id="ce-lock" viewBox="0 0 64 64">
+<rect x="12" y="27" width="40" height="29" rx="7" fill="url(#main)" filter="url(#shadow)"/>
+<path d="M21 28v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#6BBEFF" stroke-width="7" stroke-linecap="round"/>
+<path d="M21 28v-7a11 11 0 0 1 22 0v7" fill="none" stroke="#2563EB" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="32" cy="40" r="4" fill="#fff"/><path d="M32 43v5" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</symbol><symbol id="ce-check" viewBox="0 0 64 64">
+<circle cx="32" cy="32" r="25" fill="url(#teal)" filter="url(#shadow)"/>
+<path d="m19 32 9 9 18-20" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M15 19a23 23 0 0 1 29-7" fill="none" stroke="#B7FFF0" stroke-width="3" stroke-linecap="round"/>
+</symbol><symbol id="ce-refresh" viewBox="0 0 64 64">
+<path d="M51 25A21 21 0 0 0 15 20l-4 5" fill="none" stroke="url(#main)" stroke-width="7" stroke-linecap="round"/>
+<path d="m10 13 1 12 12-1" fill="none" stroke="#278EF2" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M13 39a21 21 0 0 0 36 5l4-5" fill="none" stroke="url(#violet)" stroke-width="7" stroke-linecap="round"/>
+<path d="m54 51-1-12-12 1" fill="none" stroke="#7955E8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol><symbol id="ce-eye" viewBox="0 0 64 64">
+<path d="M5 32s10-17 27-17 27 17 27 17-10 17-27 17S5 32 5 32Z" fill="url(#light)" stroke="#278EF2" stroke-width="3"/>
+<circle cx="32" cy="32" r="11" fill="url(#main)"/>
+<circle cx="32" cy="32" r="5" fill="#fff"/>
+<circle cx="36" cy="27" r="2.5" fill="#BCE7FF"/>
+</symbol><symbol id="ce-timer" viewBox="0 0 64 64">
+<circle cx="32" cy="35" r="22" fill="url(#light)" stroke="#278EF2" stroke-width="4"/>
+<path d="M26 7h12M32 7v7" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+<path d="M32 22v14l10 6" fill="none" stroke="url(#main)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="m48 17 5-5" stroke="#35B6E8" stroke-width="4" stroke-linecap="round"/>
+</symbol><symbol id="ce-clipboard" viewBox="0 0 64 64">
+<rect x="12" y="13" width="40" height="45" rx="6" fill="url(#light)" stroke="#278EF2" stroke-width="2.5"/>
+<rect x="22" y="7" width="20" height="13" rx="5" fill="url(#main)"/>
+<path d="m20 31 3 3 5-6M33 31h11M20 43l3 3 5-6M33 43h11" fill="none" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M17 53h30" stroke="#8BCBFF" stroke-width="2"/>
+</symbol><symbol id="ce-link" viewBox="0 0 64 64">
+<path d="m26 39-5 5a10 10 0 0 1-14-14l11-11a10 10 0 0 1 14 0" fill="none" stroke="#2998F5" stroke-width="9" stroke-linecap="round"/>
+<path d="m38 25 5-5a10 10 0 0 1 14 14L46 45a10 10 0 0 1-14 0" fill="none" stroke="#7657E8" stroke-width="9" stroke-linecap="round"/>
+<path d="m23 41 18-18" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+</symbol><symbol id="ce-edit" viewBox="0 0 64 64">
+<path d="m13 45 3-12L42 7a6 6 0 0 1 9 0l6 6a6 6 0 0 1 0 9L31 48l-12 3-6-6Z" fill="url(#main)" filter="url(#shadow)"/>
+<path d="m39 12 13 13" stroke="#C9E8FF" stroke-width="4"/>
+<path d="m13 45 6 6 12-3" fill="#8BCBFF"/>
+<path d="M9 57h46" stroke="#A7D8FF" stroke-width="3" stroke-linecap="round"/>
+</symbol><symbol id="ce-trash" viewBox="0 0 64 64">
+<path d="M13 19h38l-3 37a5 5 0 0 1-5 4H21a5 5 0 0 1-5-4l-3-37Z" fill="url(#red)" filter="url(#shadow)"/>
+<rect x="9" y="12" width="46" height="8" rx="4" fill="#F06B72"/>
+<path d="M23 12V8h18v4M25 28v20M39 28v20" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+</symbol><symbol id="ce-key" viewBox="0 0 64 64">
+<circle cx="23" cy="27" r="15" fill="url(#amber)" filter="url(#shadow)"/>
+<circle cx="23" cy="27" r="6" fill="#FFF8E8"/>
+<path d="m34 37 20 20 6-6-5-5 5-5-7-7-5 5-5-5-5 5Z" fill="url(#main)"/>
+<path d="m39 42 5-5" stroke="#BDE5FF" stroke-width="3"/>
+</symbol><symbol id="ce-download" viewBox="0 0 64 64">
+<path d="M14 47v7a5 5 0 0 0 5 5h26a5 5 0 0 0 5-5v-7" fill="none" stroke="#278EF2" stroke-width="5" stroke-linecap="round"/>
+<path d="M32 8v32" stroke="url(#main)" stroke-width="9" stroke-linecap="round"/>
+<path d="m19 29 13 13 13-13" fill="none" stroke="#278EF2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M21 53h22" stroke="#B8E1FF" stroke-width="3" stroke-linecap="round"/>
+</symbol><symbol id="ce-print" viewBox="0 0 64 64">
+<rect x="17" y="7" width="30" height="18" rx="3" fill="url(#light)" stroke="#278EF2" stroke-width="2.5"/>
+<rect x="10" y="24" width="44" height="24" rx="6" fill="url(#main)" filter="url(#shadow)"/>
+<rect x="18" y="39" width="28" height="18" rx="3" fill="#EAF6FF" stroke="#278EF2" stroke-width="2"/>
+<circle cx="45" cy="32" r="3" fill="#9BFFDF"/>
+<path d="M24 45h16M24 50h12" stroke="#4A9CEB" stroke-width="2.5" stroke-linecap="round"/>
+</symbol><symbol id="ce-calendar" viewBox="0 0 64 64">
+<rect x="9" y="13" width="46" height="45" rx="7" fill="url(#light)" stroke="#278EF2" stroke-width="2.5"/>
+<path d="M9 25h46" stroke="#278EF2" stroke-width="7"/>
+<path d="M21 8v11M43 8v11" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+<g fill="#398FE8"><rect x="18" y="32" width="6" height="5" rx="1.5"/><rect x="29" y="32" width="6" height="5" rx="1.5"/><rect x="40" y="32" width="6" height="5" rx="1.5"/><rect x="18" y="43" width="6" height="5" rx="1.5"/><rect x="29" y="43" width="6" height="5" rx="1.5"/></g>
+<rect x="39" y="41" width="9" height="9" rx="2.5" fill="url(#teal)"/>
+</symbol><symbol id="ce-warning" viewBox="0 0 64 64">
+<path d="M32 7 59 53a5 5 0 0 1-4 7H9a5 5 0 0 1-4-7L28 7a5 5 0 0 1 4-0Z" fill="url(#amber)" filter="url(#shadow)"/>
+<path d="M32 23v17" stroke="#fff" stroke-width="6" stroke-linecap="round"/>
+<circle cx="32" cy="49" r="3.5" fill="#fff"/>
+</symbol><symbol id="ce-sparkles" viewBox="0 0 64 64">
+<path d="M27 10c2 12 7 17 19 19-12 2-17 7-19 19-2-12-7-17-19-19 12-2 17-7 19-19Z" fill="url(#violet)" filter="url(#shadow)"/>
+<path d="M49 6c1 6 4 9 10 10-6 1-9 4-10 10-1-6-4-9-10-10 6-1 9-4 10-10Z" fill="url(#main)"/>
+<path d="M13 43c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8Z" fill="#35C8C0"/>
+<path d="m39 39 8 8-13 13-8-8 13-13Z" fill="#8E6BEA" opacity=".8"/>
+</symbol><symbol id="ce-doc" viewBox="0 0 64 64">
+<path d="M15 6h24l13 13v38a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4Z" fill="url(#light)" stroke="#278EF2" stroke-width="2.5" filter="url(#shadow)"/>
+<path d="M39 6v14h13" fill="#8ACBFF"/>
+<path d="M20 31h23M20 40h23M20 49h16" stroke="#287DE0" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="47" cy="48" r="10" fill="url(#teal)" stroke="#fff" stroke-width="2"/>
+<path d="m42 48 3 3 6-7" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</symbol><symbol id="ce-image" viewBox="0 0 64 64">
+<rect x="7" y="11" width="50" height="42" rx="7" fill="url(#light)" stroke="#278EF2" stroke-width="3"/>
+<circle cx="22" cy="25" r="5" fill="url(#amber)"/>
+<path d="m10 47 14-14 9 9 7-7 14 14" fill="none" stroke="url(#main)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M13 15h38" stroke="#fff" stroke-width="2" opacity=".8"/>
+</symbol><symbol id="ce-upload" viewBox="0 0 64 64">
+<path d="M13 43v10a5 5 0 0 0 5 5h28a5 5 0 0 0 5-5V43" fill="none" stroke="#278EF2" stroke-width="5" stroke-linecap="round"/>
+<path d="M32 48V15" stroke="url(#main)" stroke-width="9" stroke-linecap="round"/>
+<path d="m19 28 13-14 13 14" fill="none" stroke="#278EF2" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 53h20" stroke="#B8E1FF" stroke-width="3" stroke-linecap="round"/>
+</symbol>
+</svg>
