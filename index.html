@@ -1358,7 +1358,7 @@
 
       container.innerHTML = `
         <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-sm">
-          <h2 class="font-bold text-base text-slate-800 mb-3">+ Upload Kisi-Kisi atau Soal Siap Pakai</h2>
+          <h2 class="font-bold text-base text-slate-800 mb-3">+ Buat Paket Soal Ujian & Latihan</h2>
           <div class="grid sm:grid-cols-2 gap-4 mb-4">
             <div class="sm:col-span-2">
               <label class="block text-xs font-bold text-slate-600 mb-2">Pilih Kategori Upload (Wajib Pilih Salah Satu) *</label>
@@ -1366,14 +1366,14 @@
               <div class="grid sm:grid-cols-2 gap-3">
                 <button type="button" id="cardCatSoal" onclick="selectUploadCategory('soal_tetap')"
                   class="text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-emerald-400 bg-white transition">
-                  <div class="font-bold text-sm text-slate-800 flex items-center gap-2">${ceIcon('doc', 'w-5 h-5')} Soal Siap Dikerjakan</div>
-                  <p class="text-[11px] text-slate-500 mt-1">Naskah soal + kunci jawaban langsung dipakai ujian (tanpa tombol reset).</p>
+                  <div class="font-bold text-sm text-slate-800 flex items-center gap-2">${ceIcon('doc', 'w-5 h-5')} Soal Siap Dikerjakan (Mode Ujian)</div>
+                  <p class="text-[11px] text-slate-500 mt-1">Ubah naskah soal dan kunci jawaban buatan guru menjadi ujian online (soal tetap, tidak diacak/diubah AI).</p>
                 </button>
 
                 <button type="button" id="cardCatKisi" onclick="selectUploadCategory('kisi_kisi')"
                   class="text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-amber-400 bg-white transition">
-                  <div class="font-bold text-sm text-slate-800 flex items-center gap-2">${ceIcon('sparkles', 'w-5 h-5')} Kisi-Kisi (Generate AI)</div>
-                  <p class="text-[11px] text-slate-500 mt-1">AI membuat variasi soal baru otomatis + tersedia tombol reset latihan.</p>
+                  <div class="font-bold text-sm text-slate-800 flex items-center gap-2">${ceIcon('sparkles', 'w-5 h-5')} Kisi-Kisi Materi (Mode Latihan AI)</div>
+                  <p class="text-[11px] text-slate-500 mt-1">Buat variasi soal latihan otomatis dengan AI berdasarkan kisi-kisi dan petunjuk yang diatur oleh guru.</p>
                 </button>
               </div>
             </div>
