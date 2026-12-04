@@ -142,23 +142,23 @@
     </div>
   </div>
 
-    <!-- MODAL DUKUNG PENGEMBANGAN (QRIS) -->
+  <!-- MODAL DUKUNG PENGEMBANGAN (QRIS) -->
   <div id="donationModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 text-center">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 text-center max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center mb-3">
         <h3 class="font-bold text-base text-slate-800">Dukung CerdasEval</h3>
         <button onclick="closeDonationModal()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
       </div>
       
       <p class="text-xs text-slate-600 leading-relaxed mb-4">
-        Merasa terbantu dengan <strong>CerdasEval</strong>? Dukung keberlangsungan aplikasi ini melalui apresiasi terbaikmu agar layanan tetap berjalan optimal.
+        Dukung pengembangan <strong>CerdasEval</strong> dengan nominal sukarela melalui QRIS di bawah ini untuk mendapatkan akses akun pengajar selama <strong>30 hari</strong>.
       </p>
 
       <!-- Area Gambar QRIS -->
       <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3 inline-block">
         <img src="https://drive.google.com/thumbnail?id=1nmxgOrJN-oVEo97xvYnbI8KdoMaHWsT4&sz=w1000" 
              alt="QRIS Cerdas Evaluasi Harmoni" 
-             class="w-48 h-48 object-contain mx-auto rounded-lg">
+             class="w-44 h-44 object-contain mx-auto rounded-lg">
         <p class="text-[11px] text-slate-500 mt-2">
           Merchant: <strong class="text-slate-700">Cerdas Evaluasi Harmoni</strong>
         </p>
@@ -167,11 +167,23 @@
       <!-- Tombol Unduh QRIS untuk Pengguna HP -->
       <a href="https://drive.google.com/uc?export=download&id=1nmxgOrJN-oVEo97xvYnbI8KdoMaHWsT4" 
          target="_blank"
-         class="w-full inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white py-2.5 px-4 rounded-xl font-semibold text-xs shadow-sm transition">
+         class="w-full inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white py-2.5 px-4 rounded-xl font-semibold text-xs shadow-sm transition mb-3">
         <span>Unduh Gambar QRIS</span>
       </a>
+
+      <!-- Langkah Konfirmasi Email -->
+      <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5 text-left">
+        <p class="text-xs font-bold text-blue-900 mb-1">Sudah melakukan transfer?</p>
+        <p class="text-[11px] text-slate-600 leading-relaxed mb-2.5">
+          Kirim bukti transfer beserta <strong>Nama Lengkap</strong> dan <strong>Asal Sekolah</strong> ke <strong>cerdaseval@gmail.com</strong> untuk aktivasi akun pengajar.
+        </p>
+        <a href="mailto:cerdaseval@gmail.com?subject=Konfirmasi%20Dukungan%20%26%20Aktivasi%20Akun%20CerdasEval&body=Halo%20Admin%20CerdasEval%2C%0A%0ASaya%20telah%20mengirimkan%20dukungan%20via%20QRIS.%20Berikut%20data%20untuk%20aktivasi%20akun%20pengajar%20(30%20hari)%3A%0A-%20Nama%20Lengkap%3A%20%0A-%20Asal%20Sekolah%3A%20%0A%0A(Lampirkan%20screenshot%20bukti%20transfer%20pada%20email%20ini)%0A%0ATerima%20kasih."
+           class="w-full inline-flex items-center justify-center btn-eval text-white py-2.5 px-4 rounded-xl font-bold text-xs shadow-sm transition">
+          Konfirmasi via Email
+        </a>
+      </div>
       
-      <p class="text-[11px] text-slate-400 mt-3">Scan melalui aplikasi bank atau e-wallet pilihan Anda</p>
+      <p class="text-[11px] text-slate-400 mt-3">Scan QRIS melalui aplikasi bank atau e-wallet pilihan Anda</p>
     </div>
   </div>
 
@@ -738,6 +750,16 @@
           <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-700 flex items-center justify-center gap-2">
             ${ceIcon('link', 'w-4 h-4')}
             <span><strong>Untuk Peserta Didik:</strong> Silakan buka tautan (link) khusus ujian atau latihan yang telah dibagikan oleh pengajar kamu.</span>
+          </div>
+
+          <div class="mt-3 p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 flex flex-col sm:flex-row items-center justify-between gap-3 text-left">
+            <div>
+              <div class="font-bold text-blue-900 mb-0.5">Untuk Pengajar / Guru</div>
+              <p class="text-slate-600 leading-relaxed">Ingin menggunakan CerdasEval untuk ujian atau latihan AI di kelas? Dukung pengembangan kami dan dapatkan akses akun pengajar (30 hari).</p>
+            </div>
+            <button onclick="openDonationModal()" class="btn-primary text-white font-bold px-4 py-2.5 rounded-xl shrink-0 shadow-sm">
+              Ajukan Akses Pengajar
+            </button>
           </div>
         </div>
       `;
