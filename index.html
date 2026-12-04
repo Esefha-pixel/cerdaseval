@@ -3220,6 +3220,15 @@
       isSubUsernameManual = Boolean(userInput && userInput.value.trim().length > 0);
     };
 
+    function generateRandom6DigitPin() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
+    window.rerollSubPin = () => {
+      const pinInput = document.getElementById("newSubPin");
+      if (pinInput) pinInput.value = generateRandom6DigitPin();
+    };
+
     async function renderAdminUsers() {
       if (currentUser.role !== "super") return;
       const container = document.getElementById("adminTabContent");
@@ -3248,8 +3257,11 @@
               <input id="newSubUser" oninput="markManualSubUsername()" placeholder="otomatis dari nama lengkap" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Angka (4–6 digit) *</label>
-              <input id="newSubPin" type="text" inputmode="numeric" placeholder="Contoh: 123456" class="w-full px-3.5 py-2 rounded-xl border text-sm" />
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-[11px] font-bold text-slate-600">PIN Angka (6 digit) *</label>
+                <button type="button" onclick="rerollSubPin()" class="text-[11px] font-bold text-blue-700 hover:underline inline-flex items-center gap-1">${ceIcon('refresh', 'w-3.5 h-3.5')} Acak Ulang</button>
+              </div>
+              <input id="newSubPin" type="text" inputmode="numeric" value="${generateRandom6DigitPin()}" placeholder="Contoh: 482910" class="w-full px-3.5 py-2 rounded-xl border text-sm font-mono tracking-wider" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">Masa Aktif Akun</label>
@@ -3331,7 +3343,7 @@
       document.getElementById("newSubName").value = "";
       document.getElementById("newSubSchool").value = "";
       document.getElementById("newSubUser").value = "";
-      document.getElementById("newSubPin").value = "";
+      document.getElementById("newSubPin").value = generateRandom6DigitPin();
       document.getElementById("newSubDurationType").value = "forever";
       document.getElementById("newSubValidUntil").value = "";
       toggleSubDateInput();
