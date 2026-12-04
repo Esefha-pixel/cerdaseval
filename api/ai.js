@@ -10,6 +10,38 @@ export const config = {
   },
 };
 
+// ==================== RATE LIMITER SEDERHANA ====================
+const rateLimitMap = new Map();
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // Jendela waktu: 1 menit
+const MAX_REQUESTS_PER_WINDOW = 15;     // Maksimal 15 request per menit per IP
+
+function checkRateLimit(req) {
+  const forwarded = req.headers["x-forwarded-for"];
+  const ip = forwarded ? forwarded.split(",")[0].trim() : (req.socket?.remoteAddress || "unknown");
+  const now = Date.now();
+
+  if (rateLimitMap.size > 500) {
+    for (const [key, val] of rateLimitMap.entries()) {
+      if (now - val.startTime > RATE_LIMIT_WINDOW_MS) {
+        rateLimitMap.delete(key);
+      }
+    }
+  }
+
+  const record = rateLimitMap.get(ip);
+  if (!record || now - record.startTime > RATE_LIMIT_WINDOW_MS) {
+    rateLimitMap.set(ip, { count: 1, startTime: now });
+    return { allowed: true };
+  }
+
+  if (record.count >= MAX_REQUESTS_PER_WINDOW) {
+    return { allowed: false };
+  }
+
+  record.count += 1;
+  return { allowed: true };
+}
+
 function parseCleanJSON(text) {
   const cleaned = text.replace(/^```json\s*/i, "").replace(/```\s*$/i, "").trim();
   return JSON.parse(cleaned);
@@ -62,6 +94,14 @@ async function generateFast(genAI, parts) {
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  // Cek Rate Limit
+  const limitStatus = checkRateLimit(req);
+  if (!limitStatus.allowed) {
+    return res.status(429).json({
+      error: "Terlalu banyak permintaan dalam waktu singkat. Silakan tunggu 1 menit lalu coba lagi."
+    });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -206,11 +246,11 @@ Aturan Wajib:
 3. Jika beberapa nomor soal berurutan memiliki bentuk soal yang sama dan menguji indikator yang sama, gabungkan dalam satu baris (contoh "nomor_soal": "4, 5, 6"). Jika indikatornya berbeda, buat baris terpisah.
 4. "indikator" wajib diawali kata "Siswa mampu ..." dengan kata kerja operasional yang sesuai.
 5. "bentuk_soal" gunakan kode baku persis:
-   - "PG" untuk tipe pg
-   - "PGK" untuk tipe pg_kompleks
-   - "B/S" untuk tipe benar_salah
-   - "Menjodohkan" untuk tipe menjodohkan
-   - "Isian" untuk tipe isian
+  - "PG" untuk tipe pg
+  - "PGK" untuk tipe pg_kompleks
+  - "B/S" untuk tipe benar_salah
+  - "Menjodohkan" untuk tipe menjodohkan
+  - "Isian" untuk tipe isian
 6. "tingkat_kesukaran" tentukan proporsional: "Mudah", "Sedang", atau "Sulit".
 
 Kembalikan HANYA JSON valid dengan format berikut:
