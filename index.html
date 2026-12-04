@@ -41,6 +41,17 @@
     document.getElementById("donationModal")?.addEventListener("click", function(e) {
       if (e.target === this) window.closeDonationModal();
     });
+
+    window.openTeacherRequestModal = () => {
+      window.closeDonationModal();
+      const nextInput = document.getElementById("formSubmitNextUrl");
+      if (nextInput) nextInput.value = window.location.origin + window.location.pathname;
+      document.getElementById("teacherRequestModal").classList.remove("hidden");
+    };
+
+    window.closeTeacherRequestModal = () => {
+      document.getElementById("teacherRequestModal").classList.add("hidden");
+    };
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 </head>
@@ -177,15 +188,66 @@
         <p class="text-[11px] text-slate-600 leading-relaxed mb-2.5">
           Isi formulir konfirmasi dan lampirkan <strong>bukti transfer</strong> untuk aktivasi akun pengajar (30 hari).
         </p>
-        <a href="https://forms.gle/GANTI_DENGAN_LINK_GOOGLE_FORM"
-           target="_blank"
-           rel="noopener noreferrer"
+        <button type="button" onclick="openTeacherRequestModal()"
            class="w-full inline-flex items-center justify-center btn-eval text-white py-2.5 px-4 rounded-xl font-bold text-xs shadow-sm transition">
           Isi Formulir Konfirmasi
-        </a>
+        </button>
       </div>
       
       <p class="text-[11px] text-slate-400 mt-3">Scan QRIS melalui aplikasi bank atau e-wallet pilihan Anda</p>
+    </div>
+  </div>
+
+  <!-- MODAL FORMULIR KONFIRMASI PENGAJAR (FORMSUBMIT) -->
+  <div id="teacherRequestModal" class="hidden fixed inset-0 bg-slate-900/55 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-base text-slate-800">Formulir Aktivasi Akun Pengajar</h3>
+        <button type="button" onclick="closeTeacherRequestModal()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed mb-4">
+        Lengkapi data di bawah ini dan lampirkan bukti transfer QRIS. Username & PIN akan dikirimkan maksimal 1x24 jam ke Email / WhatsApp Anda.
+      </p>
+
+      <form action="https://formsubmit.co/cerdaseval@gmail.com" method="POST" enctype="multipart/form-data" class="space-y-3 text-left">
+        <input type="hidden" name="_subject" value="Pendaftaran Akun Pengajar Baru - CerdasEval" />
+        <input type="hidden" name="_template" value="table" />
+        <input type="hidden" id="formSubmitNextUrl" name="_next" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+          <input type="text" name="Nama_Lengkap" required placeholder="Contoh: Budi Santoso, S.Pd." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Asal Sekolah / Instansi *</label>
+          <input type="text" name="Asal_Sekolah" required placeholder="Contoh: SMA Negeri 1 Salatiga" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email Aktif *</label>
+          <input type="email" name="email" required placeholder="nama@email.com" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WhatsApp Aktif *</label>
+          <input type="tel" name="Nomor_WhatsApp" required placeholder="Contoh: 081234567890" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Bukti Transfer QRIS (Gambar/PDF) *</label>
+          <input type="file" name="attachment" accept="image/*,application/pdf" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pemilik Rekening / E-Wallet (Opsional)</label>
+          <input type="text" name="Pemilik_Rekening" placeholder="Isi jika transfer pakai rekening orang lain" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+        </div>
+
+        <button type="submit" class="w-full btn-eval text-white py-2.5 rounded-xl font-bold text-sm shadow-sm transition mt-2">
+          Kirim Konfirmasi
+        </button>
+      </form>
     </div>
   </div>
 
