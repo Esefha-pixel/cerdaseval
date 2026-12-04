@@ -91,7 +91,7 @@
   <!-- FOOTER -->
   <footer class="bg-white border-t border-slate-200 py-4 text-xs text-slate-500">
     <div class="max-w-5xl mx-auto px-4 flex items-center justify-between">
-    <span>CerdasEval • Built by <strong class="text-slate-700">Cerdas Evaluasi Harmoni</strong></span>
+      <span>CerdasEval • Built by <strong class="text-slate-700">esefha</strong></span>
       <div class="flex items-center gap-4">
         <button onclick="openDonationModal()" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800 transition font-medium">
           <svg class="w-3.5 h-3.5 text-rose-500 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -326,7 +326,16 @@
       }
     };
 
-    // ==================== HELPER SIMBOL UNICODE & RUMUS (SEMUA MAPEL) ====================
+    // ==================== HELPER SANITASI HTML & SIMBOL ====================
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function escapeMathSafeHtml(str) {
       return String(str ?? "")
         .replace(/&/g, "&amp;")
@@ -913,7 +922,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="font-extrabold text-lg text-slate-800">${currentQuiz.mapel} <span class="text-xs font-normal text-slate-500">(${currentQuiz.kelas})</span></h2>
-            <p class="text-xs text-slate-600">Peserta: <strong>${studentInfo.nama}</strong> • Kelas: <strong>${studentInfo.kelas}</strong></p>
+            <p class="text-xs text-slate-600">Peserta: <strong>${escapeHtml(studentInfo.nama)}</strong> • Kelas: <strong>${escapeHtml(studentInfo.kelas)}</strong></p>
           </div>
           <div class="flex items-center gap-2">
             <span class="text-xs font-bold px-3 py-1 rounded-full ${currentQuiz.tipe === 'kisi_kisi' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'}">
@@ -1223,9 +1232,9 @@
             <div class="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto mb-5 shadow-xs">
               ${ceIcon('check', 'w-10 h-10')}
             </div>
-            <h1 class="text-2xl font-extrabold text-slate-800 mb-2">Terima Kasih, ${studentInfo.nama}!</h1>
+            <h1 class="text-2xl font-extrabold text-slate-800 mb-2">Terima Kasih, ${escapeHtml(studentInfo.nama)}!</h1>
             <p class="text-xs font-semibold text-blue-700 bg-blue-50 inline-block px-3 py-1 rounded-full mb-4">
-              ${currentQuiz.mapel} • Kelas ${studentInfo.kelas}
+              ${escapeHtml(currentQuiz.mapel)} • Kelas ${escapeHtml(studentInfo.kelas)}
             </p>
             <p class="text-sm text-slate-600 leading-relaxed mb-6">
               Jawabanmu telah berhasil tersimpan dengan aman ke sistem. Usaha dan kejujuranmu hari ini adalah langkah hebat menuju masa depan yang gemilang—tetap semangat terus belajar!
@@ -2885,15 +2894,15 @@
       tbody.innerHTML = filtered.map(r => `
         <tr class="hover:bg-slate-50">
           <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}</td>
-          <td class="p-3 font-bold text-slate-800">${r.nama_siswa}</td>
-          <td class="p-3">${r.kelas_siswa}</td>
-          <td class="p-3">${r.mapel}</td>
+          <td class="p-3 font-bold text-slate-800">${escapeHtml(r.nama_siswa)}</td>
+          <td class="p-3">${escapeHtml(r.kelas_siswa)}</td>
+          <td class="p-3">${escapeHtml(r.mapel)}</td>
           <td class="p-3 font-extrabold text-emerald-700 text-sm">${r.skor}</td>
           <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
             <button onclick="openStudentReportModal(${r._originalIdx})" class="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold inline-flex items-center gap-1">
               ${ceIcon('doc', 'w-4 h-4')} Lihat Rincian
             </button>
-            <button onclick="deleteSubmission('${r.id}', '${(r.nama_siswa || '').replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold inline-flex items-center gap-1">
+            <button onclick="deleteSubmission('${r.id}', '${escapeHtml((r.nama_siswa || '').replace(/'/g, "\\'"))}')" class="px-3 py-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 font-bold inline-flex items-center gap-1">
               ${ceIcon('trash', 'w-4 h-4')} Hapus
             </button>
           </td>
@@ -2927,8 +2936,8 @@
       if (!r) return;
 
       document.getElementById("reportModalHeader").innerHTML = `
-        <h3 class="font-extrabold text-base text-slate-800">${r.nama_siswa} <span class="font-normal text-slate-500">(${r.kelas_siswa})</span></h3>
-        <p class="text-xs text-slate-500">${r.mapel} • Nilai Akhir: <strong class="text-emerald-700 text-sm">${r.skor}</strong></p>
+        <h3 class="font-extrabold text-base text-slate-800">${escapeHtml(r.nama_siswa)} <span class="font-normal text-slate-500">(${escapeHtml(r.kelas_siswa)})</span></h3>
+        <p class="text-xs text-slate-500">${escapeHtml(r.mapel)} • Nilai Akhir: <strong class="text-emerald-700 text-sm">${r.skor}</strong></p>
       `;
 
       const reportBodyEl = document.getElementById("reportModalBody");
