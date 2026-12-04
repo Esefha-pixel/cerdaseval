@@ -28,6 +28,19 @@
       },
       svg: { fontCache: 'global' }
     };
+
+    // ==================== MODAL DUKUNG PENGEMBANGAN (QRIS) ====================
+    window.openDonationModal = () => {
+      document.getElementById("donationModal").classList.remove("hidden");
+    };
+
+    window.closeDonationModal = () => {
+      document.getElementById("donationModal").classList.add("hidden");
+    };
+
+    document.getElementById("donationModal")?.addEventListener("click", function(e) {
+      if (e.target === this) window.closeDonationModal();
+    });
   </script>
   <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
 </head>
@@ -79,10 +92,16 @@
   <footer class="bg-white border-t border-slate-200 py-4 text-xs text-slate-500">
     <div class="max-w-5xl mx-auto px-4 flex items-center justify-between">
       <span>CerdasEval • Built by <strong class="text-slate-700">esefha</strong></span>
-      <button id="btnAdminAccess" onclick="openLoginModal('sub')" class="text-slate-500 hover:text-blue-700 flex items-center gap-1.5 transition font-medium">
-        <span data-ce-icon="lock" data-class="w-3.5 h-3.5"></span>
-        <span>Admin</span>
-      </button>
+      <div class="flex items-center gap-4">
+        <button onclick="openDonationModal()" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-slate-800 transition font-medium">
+          <span>☕</span>
+          <span>Dukung CerdasEval</span>
+        </button>
+        <button id="btnAdminAccess" onclick="openLoginModal('sub')" class="text-slate-500 hover:text-blue-700 flex items-center gap-1.5 transition font-medium">
+          <span data-ce-icon="lock" data-class="w-3.5 h-3.5"></span>
+          <span>Admin</span>
+        </button>
+      </div>
     </div>
   </footer>
 
@@ -118,6 +137,39 @@
           Masuk dengan Google
         </button>
       </div>
+    </div>
+  </div>
+
+    <!-- MODAL DUKUNG PENGEMBANGAN (QRIS) -->
+  <div id="donationModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-slate-100 text-center">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-bold text-base text-slate-800">Dukung CerdasEval</h3>
+        <button onclick="closeDonationModal()" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      
+      <p class="text-xs text-slate-600 leading-relaxed mb-4">
+        Merasa terbantu dengan <strong>CerdasEval</strong>? Dukung keberlangsungan aplikasi ini melalui apresiasi terbaikmu agar layanan tetap berjalan optimal.
+      </p>
+
+      <!-- Area Gambar QRIS -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3 inline-block">
+        <img src="https://drive.google.com/thumbnail?id=1nmxgOrJN-oVEo97xvYnbI8KdoMaHWsT4&sz=w1000" 
+             alt="QRIS Cerdas Evaluasi Harmoni" 
+             class="w-48 h-48 object-contain mx-auto rounded-lg">
+        <p class="text-[11px] text-slate-500 mt-2">
+          Merchant: <strong class="text-slate-700">Cerdas Evaluasi Harmoni</strong>
+        </p>
+      </div>
+
+      <!-- Tombol Unduh QRIS untuk Pengguna HP -->
+      <a href="https://drive.google.com/uc?export=download&id=1nmxgOrJN-oVEo97xvYnbI8KdoMaHWsT4" 
+         target="_blank"
+         class="w-full inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-900 text-white py-2.5 px-4 rounded-xl font-semibold text-xs shadow-sm transition">
+        <span>Unduh Gambar QRIS</span>
+      </a>
+      
+      <p class="text-[11px] text-slate-400 mt-3">Scan melalui aplikasi bank atau e-wallet pilihan Anda</p>
     </div>
   </div>
 
