@@ -1,5 +1,5 @@
-import { getDb, sendJson, normalizeIdentity, getSubmissionDocId } from "../lib/firebase.js";
-import { publicMeta, sanitizeItem } from "../lib/quiz-core.js";
+import { getDb, sendJson, getSubmissionDocId } from "../lib/firebase.js";
+import { publicMeta, sanitizeItem, rapikanKelas, classAllowed } from "../lib/quiz-core.js";
 
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 
@@ -7,15 +7,6 @@ function validTime(iso) {
   if (!iso) return null;
   const ms = new Date(iso).getTime();
   return Number.isNaN(ms) ? null : ms;
-}
-
-function classAllowed(allowedClasses, kelas) {
-  const list = String(allowedClasses || "")
-    .split(",")
-    .map((s) => normalizeIdentity(s))
-    .filter(Boolean);
-  if (list.length === 0) return true;
-  return list.includes(normalizeIdentity(kelas));
 }
 
 export default async function handler(req, res) {
@@ -50,7 +41,7 @@ export default async function handler(req, res) {
       if (a.tipe !== "soal_tetap") return sendJson(res, 400, { error: "Tipe paket ini tidak dilayani endpoint ini." });
 
       const namaClean = String(nama || "").trim();
-      const kelasClean = String(kelas || "").trim();
+      const kelasClean = rapikanKelas(kelas);
       if (!namaClean || !kelasClean || namaClean.length > 100 || kelasClean.length > 100) {
         return sendJson(res, 400, { error: "Harap isi Nama Lengkap dan Kelas dengan benar." });
       }
