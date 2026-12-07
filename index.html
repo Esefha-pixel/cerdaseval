@@ -300,6 +300,24 @@
     let isQuizInProgress = false;
     let quizCountdownTimer = null;
     let quizDocUnsubscribe = null;
+    let isSubmitting = false;
+
+    // Panggil endpoint server (/api/quiz, /api/submit). Tidak pernah melempar error HTTP, hanya jaringan.
+    async function apiPost(url, body) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      return { ok: res.ok, status: res.status, data };
+    }
+
+    function newSubmissionToken() {
+      try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (_) {}
+      return "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    }
 
     function stopQuizRealtimeListener() {
       if (quizDocUnsubscribe) {
@@ -312,20 +330,26 @@
       stopQuizRealtimeListener();
       if (!assessmentId) return;
 
-      quizDocUnsubscribe = onSnapshot(doc(db, "assessments", assessmentId), (snap) => {
-        if (!isQuizInProgress || !snap.exists()) return;
-        const latest = snap.data();
-
-        if ((latest.end_time || "") !== (currentQuiz.end_time || "")) {
-          currentQuiz.end_time = latest.end_time || "";
-          renderHeader();
-          if (currentQuiz.end_time) {
-            startQuizCountdown(currentQuiz.end_time);
-          } else {
-            stopQuizCountdown();
+      // Polling ringan tiap 20 detik untuk mendeteksi perpanjangan/perubahan waktu dari guru
+      const check = async () => {
+        if (!isQuizInProgress || !navigator.onLine) return;
+        try {
+          const r = await apiPost("/api/quiz", { action: "info", id: assessmentId });
+          if (!r.ok || !r.data || !r.data.assessment || !isQuizInProgress) return;
+          const latest = r.data.assessment;
+          if ((latest.end_time || "") !== (currentQuiz.end_time || "")) {
+            currentQuiz.end_time = latest.end_time || "";
+            renderHeader();
+            if (currentQuiz.end_time) {
+              startQuizCountdown(currentQuiz.end_time);
+            } else {
+              stopQuizCountdown();
+            }
           }
-        }
-      });
+        } catch (_) {}
+      };
+      const timerId = setInterval(check, 20000);
+      quizDocUnsubscribe = () => clearInterval(timerId);
     }
 
     // ==================== HELPER NORMALISASI & URL GAMBAR ====================
@@ -632,9 +656,12 @@
       }
 
       if (directId) {
-        const snap = await getDoc(doc(db, "assessments", directId));
-        if (snap.exists() && snap.data().aktif) {
-          const assessmentData = { id: snap.id, ...snap.data() };
+        let assessmentData = null;
+        try {
+          const infoRes = await apiPost("/api/quiz", { action: "info", id: directId });
+          if (infoRes.ok && infoRes.data && infoRes.data.assessment) assessmentData = infoRes.data.assessment;
+        } catch (_) {}
+        if (assessmentData && assessmentData.aktif) {
           if (assessmentData.end_time && new Date() > new Date(assessmentData.end_time)) {
             clearQuizDraft(directId);
             renderStudentEntryForm(assessmentData);
@@ -876,7 +903,7 @@
                 <input id="inputStudentClass" type="text" placeholder="Contoh: II-A / X TKJ 1" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
               `}
             </div>
-            ${assessment.pin_akses ? `
+            ${assessment.has_pin ? `
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">Token / PIN Ujian *</label>
                 <input id="inputExamToken" type="text" placeholder="Masukkan kode token dari pengajar" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-blue-600" />
@@ -901,47 +928,55 @@
       const kelas = document.getElementById("inputStudentClass").value.trim();
       if (!nama || !kelas) return alert("Harap isi Nama Lengkap dan Kelas terlebih dahulu.");
 
-      if (currentQuiz.pin_akses) {
-        const tokenInput = document.getElementById("inputExamToken").value.trim();
-        if (tokenInput.toUpperCase() !== currentQuiz.pin_akses.toUpperCase()) {
-          return alert("Token / PIN ujian tidak sesuai!");
-        }
-      }
+      const tokenEl = document.getElementById("inputExamToken");
+      const tokenInput = tokenEl ? tokenEl.value.trim() : "";
+      if (currentQuiz.has_pin && !tokenInput) return alert("Harap isi Token / PIN ujian terlebih dahulu.");
 
       const btnStart = document.getElementById("btnStartQuizSession");
-      if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
+      const resetBtnStart = () => {
+        if (btnStart) {
+          btnStart.disabled = false;
+          btnStart.innerHTML = "Mulai Mengerjakan &rarr;";
+        }
+      };
+
+      if (currentQuiz.tipe === "soal_tetap") {
         const lockKey = `done_${currentQuiz.id}_${normalizeIdentity(nama)}_${normalizeIdentity(kelas)}`;
-        if (localStorage.getItem(lockKey)) {
+        if (currentQuiz.one_attempt && localStorage.getItem(lockKey)) {
           return alert("Kamu sudah pernah mengirimkan jawaban untuk ujian ini dari perangkat ini.");
         }
         if (btnStart) {
           btnStart.disabled = true;
-          btnStart.textContent = "Memeriksa status peserta...";
+          btnStart.textContent = "Memeriksa & memuat soal...";
         }
         try {
-          const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, nama, kelas);
-          if (alreadyInDb) {
-            localStorage.setItem(lockKey, "1");
-            if (btnStart) {
-              btnStart.disabled = false;
-              btnStart.innerHTML = "Mulai Mengerjakan &rarr;";
-            }
-            return alert(`Peserta atas nama "${nama}" (${kelas}) sudah tercatat mengirimkan jawaban pada ujian ini. Pengiriman ganda tidak diizinkan.`);
+          // Semua pemeriksaan (token, waktu, kelas, satu-kali-kerja) dilakukan server; soal dikirim tanpa kunci
+          const r = await apiPost("/api/quiz", { action: "start", id: currentQuiz.id, nama, kelas, pin: tokenInput });
+          if (!r.ok) {
+            if (r.status === 409 && currentQuiz.one_attempt) localStorage.setItem(lockKey, "1");
+            resetBtnStart();
+            return alert((r.data && r.data.error) || "Gagal memuat soal. Periksa koneksimu lalu coba lagi.");
           }
-        } catch (_) {}
-      }
+          currentQuestions = r.data.items || [];
+          if (typeof r.data.end_time === "string") currentQuiz.end_time = r.data.end_time;
+        } catch (_) {
+          resetBtnStart();
+          return alert("Gagal terhubung ke server. Periksa koneksimu lalu coba lagi.");
+        }
 
-      studentInfo = { nama, kelas };
-      userAnswers = {};
-      isQuizInProgress = true;
-
-      if (currentQuiz.tipe === "kisi_kisi") {
-        await generateDynamicQuestions();
-      } else {
-        currentQuestions = currentQuiz.items || [];
+        studentInfo = { nama, kelas, token: newSubmissionToken() };
+        userAnswers = {};
+        isQuizInProgress = true;
         saveQuizDraft();
         renderQuizQuestions(false);
+        return;
       }
+
+      // Mode kisi_kisi (latihan AI) tetap memakai alur lama
+      studentInfo = { nama, kelas, token: newSubmissionToken() };
+      userAnswers = {};
+      isQuizInProgress = true;
+      await generateDynamicQuestions();
     };
 
     window.generateDynamicQuestions = async () => {
@@ -1053,6 +1088,7 @@
         btnReset.classList.add("hidden");
       }
       const btnSubmit = document.getElementById("btnSubmitQuiz");
+      isSubmitting = false;
       btnSubmit.disabled = false;
       btnSubmit.innerHTML = `<span class="icon-pill-light">${ceIcon('check', 'w-4 h-4')}</span> <span>Koreksi & Selesai</span>`;
       btnSubmit.classList.remove("hidden");
@@ -1154,6 +1190,7 @@
     }
 
     window.submitQuiz = async (isAutoTimeUp = false) => {
+      if (isSubmitting) return;
       if (!navigator.onLine) {
         return alert("Koneksi internetmu sedang terputus. Tenang, semua jawabanmu sudah tersimpan aman di perangkat ini. Silakan tunggu sinyal kembali lalu tekan 'Koreksi & Selesai' lagi.");
       }
@@ -1161,32 +1198,71 @@
       const unanswered = currentQuestions.length - Object.keys(userAnswers).filter(k => userAnswers[k] !== "" && userAnswers[k] !== undefined).length;
       if (!isAutoTimeUp && unanswered > 0 && !confirm(`Masih ada ${unanswered} soal yang belum diisi. Yakin ingin mengakhiri pengerjaan sekarang?`)) return;
 
+      isSubmitting = true;
       const btnSubmit = document.getElementById("btnSubmitQuiz");
       btnSubmit.disabled = true;
       btnSubmit.textContent = "Memverifikasi & menyimpan...";
+      const restoreSubmitButton = () => {
+        isSubmitting = false;
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = `<span class="icon-pill-light">${ceIcon('check', 'w-4 h-4')}</span> <span>Koreksi & Selesai</span>`;
+      };
 
-      if (currentQuiz.tipe === "soal_tetap" && currentQuiz.one_attempt) {
-        try {
-          const alreadyInDb = await hasAlreadySubmittedInFirestore(currentQuiz.id, studentInfo.nama, studentInfo.kelas);
-          if (alreadyInDb) {
-            stopQuizCountdown();
-            stopQuizRealtimeListener();
-            clearQuizDraft(currentQuiz.id);
-            isQuizInProgress = false;
-            renderHeader();
-            localStorage.setItem(`done_${currentQuiz.id}_${normalizeIdentity(studentInfo.nama)}_${normalizeIdentity(studentInfo.kelas)}`, "1");
-            document.getElementById("stickyQuizBar").classList.add("hidden");
-            alert(`Jawaban atas nama "${studentInfo.nama}" (${studentInfo.kelas}) sudah pernah masuk ke sistem sebelumnya. Pengiriman ulang dibatalkan.`);
-            goHome();
-            return;
+      let serverSaved = false;
+      if (currentQuiz.tipe === "soal_tetap") {
+        // Penilaian dilakukan di server; klien hanya mengirim jawaban mentah
+        const jitterMs = Math.floor(Math.random() * 1500) + 300;
+        await new Promise(resolve => setTimeout(resolve, jitterMs));
+
+        const maxRetries = 3;
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
+          try {
+            const r = await apiPost("/api/submit", {
+              assessmentId: currentQuiz.id,
+              nama: studentInfo.nama,
+              kelas: studentInfo.kelas,
+              token: studentInfo.token || "",
+              answers: userAnswers
+            });
+            if (r.ok) { serverSaved = true; break; }
+            if (r.status === 409) {
+              if (attempt === 1) {
+                // Sudah tercatat sebelum kiriman ini (bukan hasil retry kita sendiri)
+                stopQuizCountdown();
+                stopQuizRealtimeListener();
+                clearQuizDraft(currentQuiz.id);
+                isQuizInProgress = false;
+                renderHeader();
+                localStorage.setItem(`done_${currentQuiz.id}_${normalizeIdentity(studentInfo.nama)}_${normalizeIdentity(studentInfo.kelas)}`, "1");
+                document.getElementById("stickyQuizBar").classList.add("hidden");
+                alert(`Jawaban atas nama "${studentInfo.nama}" (${studentInfo.kelas}) sudah pernah masuk ke sistem sebelumnya. Pengiriman ulang dibatalkan.`);
+                goHome();
+                return;
+              }
+              serverSaved = true; // retry kita sendiri: kiriman sebelumnya ternyata sudah tersimpan
+              break;
+            }
+            if (r.status >= 400 && r.status < 500 && r.status !== 429) {
+              restoreSubmitButton();
+              return alert((r.data && r.data.error) || "Jawaban ditolak oleh server. Hubungi pengajar.");
+            }
+            throw new Error("HTTP " + r.status);
+          } catch (err) {
+            console.warn(`Percobaan kirim ke-${attempt} gagal:`, err);
+            if (attempt < maxRetries) {
+              btnSubmit.textContent = `Mencoba ulang (${attempt}/${maxRetries})...`;
+              await new Promise(resolve => setTimeout(resolve, 1200));
+            }
           }
-        } catch (checkErr) {
-          btnSubmit.disabled = false;
-          btnSubmit.innerHTML = `<span class="icon-pill-light">${ceIcon('check', 'w-4 h-4')}</span> <span>Koreksi & Selesai</span>`;
-          return alert("Gagal memverifikasi status peserta ke server. Periksa koneksimu lalu coba tekan 'Koreksi & Selesai' lagi.");
+        }
+
+        if (!serverSaved) {
+          restoreSubmitButton();
+          return alert("Gagal mengirim karena koneksi tidak stabil. Jawabanmu tetap tersimpan di perangkat—silakan klik 'Koreksi & Selesai' lagi setelah sinyal membaik.");
         }
       }
 
+      if (!serverSaved) {
       let totalPoint = 0;
       const maxPerQuestion = 100 / currentQuestions.length;
       const detailJawaban = [];
@@ -1316,9 +1392,9 @@
       }
 
       if (!savedSuccess) {
-        btnSubmit.disabled = false;
-        btnSubmit.innerHTML = `<span class="icon-pill-light">${ceIcon('check', 'w-4 h-4')}</span> <span>Koreksi & Selesai</span>`;
+        restoreSubmitButton();
         return alert("Gagal mengirim karena koneksi tidak stabil. Jawabanmu tetap tersimpan di perangkat—silakan klik 'Koreksi & Selesai' lagi setelah sinyal membaik.");
+      }
       }
 
       stopQuizCountdown();
