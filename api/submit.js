@@ -1,20 +1,11 @@
-import { getDb, sendJson, normalizeIdentity, getSubmissionDocId } from "../lib/firebase.js";
-import { cleanAnswers, gradeSubmission } from "../lib/quiz-core.js";
+import { getDb, sendJson, getSubmissionDocId } from "../lib/firebase.js";
+import { cleanAnswers, gradeSubmission, rapikanKelas, classAllowed } from "../lib/quiz-core.js";
 
 const ID_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const TOKEN_RE = /^[A-Za-z0-9-]{8,64}$/;
 // Toleransi setelah end_time: jeda acak, retry, dan selisih jam perangkat siswa.
 const GRACE_MS = (Number(process.env.SUBMIT_GRACE_SECONDS) || 600) * 1000;
 const ALREADY_EXISTS = 6; // kode gRPC Firestore
-
-function classAllowed(allowedClasses, kelas) {
-  const list = String(allowedClasses || "")
-    .split(",")
-    .map((s) => normalizeIdentity(s))
-    .filter(Boolean);
-  if (list.length === 0) return true;
-  return list.includes(normalizeIdentity(kelas));
-}
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return sendJson(res, 405, { error: "Method not allowed" });
@@ -25,7 +16,8 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: "ID paket soal tidak valid." });
     }
     const namaClean = String(nama || "").trim();
-    const kelasClean = String(kelas || "").trim();
+    // Kelas disimpan dalam bentuk seragam agar filter & Excel rapi (mis. "x-a" dan "X A" -> "X A")
+    const kelasClean = rapikanKelas(kelas);
     if (!namaClean || !kelasClean || namaClean.length > 100 || kelasClean.length > 100) {
       return sendJson(res, 400, { error: "Nama dan kelas peserta tidak valid." });
     }

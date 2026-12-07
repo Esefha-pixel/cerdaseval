@@ -371,6 +371,18 @@
     }
 
     // ==================== HELPER NORMALISASI & URL GAMBAR ====================
+    // Penyeragaman nama kelas. HARUS identik dengan rapikanKelas() di lib/quiz-core.js.
+    // "x-a", "X.A", " x  a ", "Kelas X A" -> "X A"
+    function rapikanKelas(str) {
+      return String(str ?? "")
+        .normalize("NFKC")
+        .toUpperCase()
+        .replace(/[\s._\-\u2013\u2014\/\\]+/g, " ")
+        .trim()
+        .replace(/^(KELAS|KLS)\s+/, "");
+    }
+    window.rapikanKelas = rapikanKelas;
+
     function normalizeIdentity(str) {
       return String(str || "").trim().toLowerCase().replace(/\s+/g, " ");
     }
@@ -919,7 +931,7 @@
                   ${kelasList.map(k => `<option value="${k}">${k}</option>`).join("")}
                 </select>
               ` : `
-                <input id="inputStudentClass" type="text" placeholder="Contoh: II-A / X TKJ 1" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
+                <input id="inputStudentClass" type="text" placeholder="Contoh: X A / XI IPA 1" onblur="this.value = rapikanKelas(this.value)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-600" />
               `}
             </div>
             ${assessment.has_pin ? `
@@ -2009,6 +2021,10 @@
             <label class="block text-[11px] font-bold text-slate-600 mb-1">PIN Akses (Opsional)</label>
             <input value="${(data.pin_akses || '').replace(/"/g, '&quot;')}" oninput="window._editingAssessment.pin_akses = this.value" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white" />
           </div>
+          <div class="sm:col-span-3">
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Kelas Diizinkan (Disarankan) &mdash; siswa memilih dari daftar, nama kelas jadi seragam</label>
+            <input value="${(data.allowed_classes || '').replace(/"/g, '&quot;')}" oninput="window._editingAssessment.allowed_classes = this.value" placeholder="Misal: X A, X B, X C (pisahkan dengan koma; kosongkan = siswa mengetik sendiri)" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white" />
+          </div>
         </div>
 
         <div class="space-y-3">
@@ -2120,6 +2136,7 @@
           mapel: (data.mapel || "").trim() || "Mata Pelajaran",
           kelas: (data.kelas || "").trim(),
           pin_akses: (data.pin_akses || "").trim(),
+          allowed_classes: (data.allowed_classes || "").trim(),
           items: data.items || []
         });
         closeEditAssessmentModal();
@@ -2789,8 +2806,8 @@
               <input id="editPinAkses" placeholder="Kosongkan jika bebas" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Kelas Diizinkan (Opsional)</label>
-              <input id="editAllowedClasses" placeholder="Misal: X TKJ 1, X TKJ 2" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Daftar Kelas Diizinkan (Disarankan, agar nama kelas seragam)</label>
+              <input id="editAllowedClasses" placeholder="Misal: X A, X B, X C (pisahkan dengan koma)" class="w-full px-3 py-1.5 rounded-lg border text-sm bg-white" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">Timer Ujian (Opsional)</label>
@@ -2945,7 +2962,7 @@
         : query(collection(db, "submissions"), where("owner_username", "==", currentUser.username));
 
       const snap = await getDocs(q);
-      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
+      const rows = snap.docs.map(d => { const x = { id: d.id, ...d.data() }; x.kelas_siswa = rapikanKelas(x.kelas_siswa); return x; }).sort((a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || ""));
       window._cachedSubmissions = rows;
       window._filteredSubmissions = rows;
 
