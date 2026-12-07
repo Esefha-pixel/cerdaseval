@@ -23,6 +23,12 @@ export default async function handler(req, res) {
 
   try {
     const { action, id, pin, nama, kelas } = req.body || {};
+
+    // Jam server saja (tanpa akses database), dipakai klien untuk mengoreksi jam perangkat yang salah
+    if (action === "time") {
+      return sendJson(res, 200, { server_time: new Date().toISOString() });
+    }
+
     if (typeof id !== "string" || !ID_RE.test(id)) {
       return sendJson(res, 400, { error: "ID paket soal tidak valid." });
     }
