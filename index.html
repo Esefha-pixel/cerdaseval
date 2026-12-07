@@ -302,6 +302,23 @@
     let quizDocUnsubscribe = null;
     let isSubmitting = false;
 
+    // Jam acuan = jam server, supaya jam perangkat yang salah tidak mengacaukan timer/auto-submit
+    let serverTimeOffsetMs = 0;
+    function serverNow() { return Date.now() + serverTimeOffsetMs; }
+    function syncServerTime(iso) {
+      const ms = Date.parse(iso);
+      if (!Number.isNaN(ms)) serverTimeOffsetMs = ms - Date.now();
+    }
+    async function syncServerTimeFromApi() {
+      try {
+        const r = await Promise.race([
+          apiPost("/api/quiz", { action: "time" }),
+          new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 4000))
+        ]);
+        if (r && r.ok && r.data) syncServerTime(r.data.server_time);
+      } catch (_) {}
+    }
+
     // Panggil endpoint server (/api/quiz, /api/submit). Tidak pernah melempar error HTTP, hanya jaringan.
     async function apiPost(url, body) {
       const res = await fetch(url, {
@@ -337,6 +354,7 @@
           const r = await apiPost("/api/quiz", { action: "info", id: assessmentId });
           if (!r.ok || !r.data || !r.data.assessment || !isQuizInProgress) return;
           const latest = r.data.assessment;
+          syncServerTime(r.data.server_time);
           if ((latest.end_time || "") !== (currentQuiz.end_time || "")) {
             currentQuiz.end_time = latest.end_time || "";
             renderHeader();
@@ -573,6 +591,7 @@
     window.addEventListener("DOMContentLoaded", async () => {
       hydrateStaticIcons();
       updateOnlineStatus();
+      await syncServerTimeFromApi();
       const savedSub = sessionStorage.getItem("cerdaseval_sub");
       if (savedSub) {
         const parsedSub = JSON.parse(savedSub);
@@ -659,10 +678,10 @@
         let assessmentData = null;
         try {
           const infoRes = await apiPost("/api/quiz", { action: "info", id: directId });
-          if (infoRes.ok && infoRes.data && infoRes.data.assessment) assessmentData = infoRes.data.assessment;
+          if (infoRes.ok && infoRes.data && infoRes.data.assessment) { assessmentData = infoRes.data.assessment; syncServerTime(infoRes.data.server_time); }
         } catch (_) {}
         if (assessmentData && assessmentData.aktif) {
-          if (assessmentData.end_time && new Date() > new Date(assessmentData.end_time)) {
+          if (assessmentData.end_time && serverNow() > new Date(assessmentData.end_time).getTime()) {
             clearQuizDraft(directId);
             renderStudentEntryForm(assessmentData);
             return;
@@ -709,7 +728,7 @@
       if (isNaN(endMs)) return;
 
       const updateTick = () => {
-        const diff = endMs - Date.now();
+        const diff = endMs - serverNow();
         const timerBadge = document.getElementById("quizTimerBadge");
         const stickyTimer = document.getElementById("stickyTimerText");
 
@@ -753,7 +772,7 @@
       if (mode === "duration") {
         const mins = Number(minutesVal);
         if (!mins || mins <= 0) return null;
-        return new Date(Date.now() + mins * 60 * 1000).toISOString();
+        return new Date(serverNow() + mins * 60 * 1000).toISOString();
       }
       if (mode === "deadline" && deadlineVal) {
         const d = new Date(deadlineVal);
@@ -772,7 +791,7 @@
       const mins = Number(choice.trim());
       if (isNaN(mins) || mins < 0) return alert("Masukkan angka menit yang valid (contoh: 30, 45, 60) atau 0.");
 
-      const newEndTime = mins === 0 ? "" : new Date(Date.now() + mins * 60 * 1000).toISOString();
+      const newEndTime = mins === 0 ? "" : new Date(serverNow() + mins * 60 * 1000).toISOString();
       await updateDoc(doc(db, "assessments", id), { end_time: newEndTime, aktif: true });
       alert(mins === 0
         ? "Batas waktu dihapus. Paket soal kini bebas dikerjakan kapan saja."
@@ -859,7 +878,7 @@
     function renderStudentEntryForm(assessment) {
       currentQuiz = assessment;
       const main = document.getElementById("appMain");
-      const now = new Date();
+      const now = new Date(serverNow());
       if (assessment.start_time && now < new Date(assessment.start_time)) {
         main.innerHTML = `<div class="bg-white p-8 rounded-2xl border text-center max-w-md mx-auto mt-8"><h2 class="font-bold text-lg text-amber-700 mb-2">Ujian Belum Dimulai</h2><p class="text-sm text-slate-600">Jadwal mulai: ${new Date(assessment.start_time).toLocaleString('id-ID')}</p></div>`;
         return;
@@ -918,7 +937,7 @@
     }
 
     window.startQuizSession = async () => {
-      if (currentQuiz?.end_time && new Date() > new Date(currentQuiz.end_time)) {
+      if (currentQuiz?.end_time && serverNow() > new Date(currentQuiz.end_time).getTime()) {
         alert("Maaf, waktu pengerjaan untuk paket soal ini sudah habis.");
         renderStudentEntryForm(currentQuiz);
         return;
@@ -959,6 +978,7 @@
           }
           currentQuestions = r.data.items || [];
           if (typeof r.data.end_time === "string") currentQuiz.end_time = r.data.end_time;
+          syncServerTime(r.data.server_time);
         } catch (_) {
           resetBtnStart();
           return alert("Gagal terhubung ke server. Periksa koneksimu lalu coba lagi.");
@@ -1788,7 +1808,7 @@
 
       listContainer.innerHTML = filtered.map(item => {
         const hasEnd = Boolean(item.end_time);
-        const isExpired = hasEnd && new Date() > new Date(item.end_time);
+        const isExpired = hasEnd && serverNow() > new Date(item.end_time).getTime();
         const timerLabel = hasEnd
           ? `Batas: ${new Date(item.end_time).toLocaleString('id-ID')} ${isExpired ? '(Habis)' : '(Aktif)'}`
           : 'Tanpa Timer';
@@ -2936,10 +2956,16 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <h2 class="font-bold text-base text-slate-800">Rekap Nilai Peserta (<span id="scoreFilteredCount">${rows.length}</span> / ${rows.length} Data)</h2>
-            <button onclick="downloadCSVReport()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl inline-flex items-center gap-2">
-              <span class="icon-pill-light">${ceIcon('download', 'w-4 h-4')}</span>
-              <span>Download Excel / CSV Rapi</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="downloadRekapNilai()" class="btn-eval text-white text-xs font-bold px-4 py-2.5 rounded-xl inline-flex items-center gap-2">
+                <span class="icon-pill-light">${ceIcon('download', 'w-4 h-4')}</span>
+                <span>Download Rekap Nilai</span>
+              </button>
+              <button onclick="downloadCSVReport()" class="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-2">
+                ${ceIcon('download', 'w-4 h-4')}
+                <span>Download Detail Jawaban</span>
+              </button>
+            </div>
           </div>
 
           <!-- FILTER REKAP NILAI PESERTA -->
@@ -3073,7 +3099,7 @@
 
       tbody.innerHTML = filtered.map(r => `
         <tr class="hover:bg-slate-50">
-          <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}</td>
+          <td class="p-3 text-slate-500">${r.submitted_at ? new Date(r.submitted_at).toLocaleString('id-ID') : '-'}${(r.submitted_at && r.graded_by !== 'server' && new Date(r.submitted_at).getTime() > serverNow() + 10 * 60 * 1000) ? ' <span title="Waktu ini berasal dari jam perangkat siswa dan tampak tidak akurat (di masa depan)" class="text-amber-600 font-bold">⚠</span>' : ''}</td>
           <td class="p-3 font-bold text-slate-800">${escapeHtml(r.nama_siswa)}</td>
           <td class="p-3">${escapeHtml(r.kelas_siswa)}</td>
           <td class="p-3">${escapeHtml(r.mapel)}</td>
@@ -3165,6 +3191,39 @@
       `);
       win.document.close();
       win.print();
+    };
+
+    // Rekap nilai saja (tanpa jawaban/kunci/pembahasan). Mengikuti filter & urutan yang sedang tampil.
+    window.downloadRekapNilai = () => {
+      const rows = window._filteredSubmissions || window._cachedSubmissions || [];
+      if (!rows.length) return alert("Belum ada data nilai untuk diunduh.");
+
+      // Cegah "CSV injection": teks yang diawali = + - @ diberi tanda kutip agar tidak dibaca sebagai rumus Excel
+      const text = (v) => {
+        let t = String(v ?? "").replace(/\r?\n/g, " ").trim();
+        if (/^[=+\-@\t]/.test(t)) t = "'" + t;
+        return `"${t.replace(/"/g, '""')}"`;
+      };
+      const num = (v) => String(Number.isFinite(Number(v)) ? Number(v) : 0).replace(".", ",");
+      const pad = (n) => String(n).padStart(2, "0");
+      const fmtTime = (iso) => {
+        const d = new Date(iso);
+        if (!iso || isNaN(d.getTime())) return "";
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      };
+
+      let csv = "\uFEFFNo;Nama Peserta;Kelas;Mata Pelajaran;Nilai Akhir;Waktu Pengumpulan\n";
+      rows.forEach((r, i) => {
+        csv += [i + 1, text(r.nama_siswa), text(r.kelas_siswa), text(r.mapel), num(r.skor), text(fmtTime(r.submitted_at))].join(";") + "\n";
+      });
+
+      const selMapel = document.getElementById("filterScoreMapel")?.value || "";
+      const mapelPart = selMapel ? "_" + selMapel.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "") : "";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `Rekap_Nilai${mapelPart}_${getLocalDateStr(new Date().toISOString())}.csv`;
+      link.click();
     };
 
     window.downloadCSVReport = () => {
